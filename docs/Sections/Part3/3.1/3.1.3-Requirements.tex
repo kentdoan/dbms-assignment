@@ -1,0 +1,49 @@
+% ============================================================
+% 3.1.3. SYSTEM REQUIREMENTS
+% ============================================================
+
+\subsubsection{System Requirements}
+
+\subsubsubsection{Functional Requirements}
+
+\noindent\textbf{1. Người dùng:}
+\begin{itemize}[label=\textendash]
+    \item Hệ thống phải cho phép người dùng khởi tạo tài khoản mới bằng địa chỉ thư điện tử, tên người dùng và mật khẩu; xác thực danh tính khi đăng nhập, cấp phát phiên làm việc an toàn và kết thúc phiên làm việc khi đăng xuất.
+    \item Hệ thống phải cho phép người dùng cập nhật thông tin cá nhân gồm họ tên, ảnh đại diện, tiểu sử; xem trang cá nhân của người khác bao gồm tiểu sử, số lượng người theo dõi, số người đang theo dõi và danh sách bài viết đã đăng.
+    \item Hệ thống phải cho phép người dùng tải lên hình ảnh, nhập nội dung chú thích và gắn thẻ chủ đề.
+    \item Hệ thống phải cho phép người dùng chỉnh sửa nội dung chú thích bài viết của chính mình hoặc xóa bài viết, đồng thời tự động xóa các bình luận và lượt thích liên quan.
+    \item Hệ thống phải cho phép người dùng thích hoặc bỏ thích bài viết, đồng thời cập nhật chính xác số lượng lượt thích theo thời gian thực dưới sự kiểm soát giao dịch.
+    \item Hệ thống phải cho phép người dùng gửi bình luận dưới bài viết và hiển thị danh sách các bình luận kèm thông tin người bình luận theo thứ tự thời gian.
+    \item Hệ thống phải hỗ trợ thiết lập hoặc hủy quan hệ theo dõi một chiều đối với tài khoản khác.
+    \item Hệ thống phải tổng hợp và hiển thị danh sách bài viết mới nhất từ những người dùng mà tài khoản hiện tại đang theo dõi, sắp xếp theo thời gian đăng giảm dần.
+    \item Hệ thống phải tự động đề xuất danh sách tài khoản gợi ý dựa trên mạng lưới người theo dõi chung mà tài khoản hiện tại chưa theo dõi.
+    \item Hệ thống phải cho phép lọc danh sách bài viết theo thẻ chủ đề chỉ định, đồng thời hỗ trợ tra cứu các bài viết thịnh hành có số lượng tương tác vượt trội hơn mức trung bình của toàn hệ thống.
+    \item Hệ thống phải cung cấp số liệu thống kê tổng số lượng bài viết đã đăng, tổng lượt thích và bình luận theo từng tài khoản người dùng hoặc theo từng thẻ chủ đề.
+\end{itemize}
+
+\noindent\textbf{2. Quản trị viên:}
+\begin{itemize}[label=\textendash]
+    \item Hệ thống phải cho phép quản trị viên xem danh sách tài khoản, khóa hoặc mở khóa tài khoản vi phạm tiêu chuẩn cộng đồng; hỗ trợ xóa bỏ bài viết vi phạm và xem báo cáo thống kê hoạt động tổng thể của hệ thống.
+\end{itemize}
+
+\subsubsubsection{Non-Functional Requirements}
+\begin{itemize}[label=\textendash]
+    \item \textbf{Hiệu năng hệ thống:}
+    \begin{itemize}[label=\textendash]
+        \item Thời gian phản hồi trung bình của các thao tác nghiệp vụ thông thường trên PostgreSQL dưới $100\text{ ms}$.
+        \item Thời gian phản hồi cho các truy vấn duyệt đồ thị đa bậc trên Neo4j dưới $50\text{ ms}$.
+    \end{itemize}
+    \item \textbf{Tính toàn vẹn dữ liệu:}
+    \begin{itemize}[label=\textendash]
+        \item Đảm bảo tính duy nhất của tên người dùng, địa chỉ thư điện tử và cặp khóa người dùng -- bài viết trong bảng lưu lượt thích để tránh trùng lặp.
+        \item Các thao tác tương tác như thích hoặc bỏ thích, đăng bài và xóa bài viết liên hoàn phải tuân thủ chuẩn ACID toàn diện, ngăn chặn dữ liệu mồ côi.
+    \end{itemize}
+    \item \textbf{Tính nhất quán dữ liệu:}
+    \begin{itemize}[label=\textendash]
+        \item Đảm bảo tính đồng bộ dữ liệu giữa PostgreSQL đóng vai trò nguồn dữ liệu gốc và Neo4j đóng vai trò bộ máy xử lý đồ thị.
+        \item Dữ liệu về quan hệ theo dõi và tương tác trên Neo4j phải luôn phản ánh nhất quán với dữ liệu trong PostgreSQL.
+    \end{itemize}
+    \item \textbf{Khả năng mở rộng:} Thiết kế cơ sở dữ liệu hỗ trợ mở rộng xử lý hàng triệu bản ghi bài viết và hàng triệu liên kết đồ thị mà không gây suy giảm đột ngột hiệu năng.
+    \item \textbf{Tính bảo mật:} Mã hóa an toàn mật khẩu người dùng với giải thuật Bcrypt hoặc Argon2; bảo vệ các điểm cuối API bằng mã JWT có chữ ký số và thời hạn hợp lệ.
+    \item \textbf{Tính sẵn sàng:} Đóng gói dịch vụ trong các container độc lập, tự động phục hồi khi khởi động lại mà không làm mất mát dữ liệu đã commit.
+\end{itemize}

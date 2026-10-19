@@ -1,0 +1,213 @@
+% ============================================================
+% 4.1. HIỆN THỰC 8 LOẠI TRUY VẤN - CẬP NHẬT BẮT BUỘC
+% ============================================================
+
+\subsection{Hiện thực 8 Loại Truy vấn - Cập nhật Bắt buộc}
+Nhóm hiện thực đầy đủ mã nguồn cho 8 loại truy vấn và thao tác dữ liệu bắt buộc (từ mục a đến h theo đề bài) trên cả hai hệ quản trị PostgreSQL và Neo4j:
+
+% --- a) THÊM ---
+\subsubsection{a) Thêm Dữ liệu Mới (Insert / Create)}
+\textbf{Nghiệp vụ:} Người dùng đăng tải một bài viết hình ảnh mới kèm chú thích.
+\begin{tcolorbox}[title=PostgreSQL - Thêm bài viết mới]
+\footnotesize
+\begin{verbatim}
+INSERT INTO Posts (post_id, user_id, image_url, caption, status)
+VALUES (201, 101, 'https://cdn.example.com/photos/sunset201.jpg', 
+        'Hoàng hôn tuyệt đẹp tại Đà Lạt! #travel #nature', 'Active');
+\end{verbatim}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Neo4j - Thêm Node Post và quan hệ POSTED]
+\footnotesize
+\begin{verbatim}
+CREATE (p:Post {
+    postId: 201,
+    caption: 'Hoàng hôn tuyệt đẹp tại Đà Lạt! #travel #nature',
+    createdAt: datetime()
+})
+WITH p
+MATCH (u:User {userId: 101})
+CREATE (u)-[:POSTED {createdAt: datetime()}]->(p)
+RETURN p;
+\end{verbatim}
+\end{tcolorbox}
+
+% --- b) XÓA ---
+\subsubsection{b) Xóa Dữ liệu (Delete)}
+\textbf{Nghiệp vụ:} Người dùng hủy lượt thích (Unlike) bài viết hoặc xóa bài viết cá nhân.
+\begin{tcolorbox}[title=PostgreSQL - Hủy lượt thích bài viết]
+\footnotesize
+\begin{verbatim}
+DELETE FROM Likes 
+WHERE user_id = 101 AND post_id = 201;
+\end{verbatim}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Neo4j - Xóa Mối quan hệ LIKED]
+\footnotesize
+\begin{verbatim}
+MATCH (u:User {userId: 101})-[r:LIKED]->(p:Post {postId: 201})
+DELETE r;
+\end{verbatim}
+\end{tcolorbox}
+
+% --- c) SỬA ---
+\subsubsection{c) Cập nhật Dữ liệu (Update / Set)}
+\textbf{Nghiệp vụ:} Người dùng cập nhật nội dung chú thích (caption) của bài viết cá nhân.
+\begin{tcolorbox}[title=PostgreSQL - Cập nhật chú thích bài viết]
+\footnotesize
+\begin{verbatim}
+UPDATE Posts
+SET caption = 'Hoàng hôn Đà Lạt mùa thu tuyệt đẹp! #travel #dalat'
+WHERE post_id = 201 AND user_id = 101;
+\end{verbatim}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Neo4j - Cập nhật thuộc tính của Node Post]
+\footnotesize
+\begin{verbatim}
+MATCH (p:Post {postId: 201})
+SET p.caption = 'Hoàng hôn Đà Lạt mùa thu tuyệt đẹp! #travel #dalat', 
+    p.updatedAt = datetime()
+RETURN p;
+\end{verbatim}
+\end{tcolorbox}
+
+% --- d) ĐIỀU KIỆN ĐƠN ---
+\subsubsection{d) Truy vấn với Điều kiện Đơn (Single Condition Query)}
+\textbf{Nghiệp vụ:} Lấy danh sách các bài viết đang hoạt động hiển thị công khai (Status = 'Active').
+\begin{tcolorbox}[title=PostgreSQL - Điều kiện đơn]
+\footnotesize
+\begin{verbatim}
+SELECT post_id, user_id, image_url, caption, created_at 
+FROM Posts 
+WHERE status = 'Active';
+\end{verbatim}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Neo4j - Tìm kiếm Node theo điều kiện thuộc tính]
+\footnotesize
+\begin{verbatim}
+MATCH (u:User)
+WHERE u.username = 'kent_nguyen'
+RETURN u.userId, u.fullName, u.bio;
+\end{verbatim}
+\end{tcolorbox}
+
+% --- e) ĐIỀU KIỆN PHỨC ---
+\subsubsection{e) Truy vấn với Điều kiện Phức hợp (Complex Condition Query)}
+\textbf{Nghiệp vụ:} Lọc các bài viết có trạng thái Active và được đăng trong vòng 7 ngày qua hoặc có chú thích chứa hashtag du lịch.
+\begin{tcolorbox}[title=PostgreSQL - Điều kiện kết hợp AND/OR/Phạm vi thời gian]
+\footnotesize
+\begin{verbatim}
+SELECT post_id, user_id, caption, created_at
+FROM Posts
+WHERE status = 'Active' 
+  AND (created_at >= NOW() - INTERVAL '7 days' OR caption LIKE '%#travel%');
+\end{verbatim}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Neo4j - Điều kiện phức hợp thời gian và chuỗi]
+\footnotesize
+\begin{verbatim}
+MATCH (p:Post)
+WHERE p.createdAt >= datetime() - duration('P7D')
+  AND (p.caption CONTAINS '#travel' OR p.caption CONTAINS '#dalat')
+RETURN p.postId, p.caption, p.createdAt;
+\end{verbatim}
+\end{tcolorbox}
+
+% --- f) NỐI BẢNG / DUYỆT QUAN HỆ ---
+\subsubsection{f) Phép Nối Bảng / Duyệt Quan hệ Đồ thị (Join / Graph Traversal)}
+\textbf{Nghiệp vụ:} Lấy chi tiết bài viết kèm thông tin tác giả và danh sách bình luận (Users JOIN Posts JOIN Comments).
+\begin{tcolorbox}[title=PostgreSQL - Nối 3 bảng (JOIN)]
+\footnotesize
+\begin{verbatim}
+SELECT p.post_id, p.caption, u.username AS author, 
+       c.content AS comment_text, cu.username AS commenter
+FROM Posts p
+JOIN Users u ON p.user_id = u.user_id
+LEFT JOIN Comments c ON p.post_id = c.post_id
+LEFT JOIN Users cu ON c.user_id = cu.user_id
+WHERE p.post_id = 201;
+\end{verbatim}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title={Neo4j - Duyệt mẫu đồ thị bài viết, tác giả và người thích}]
+\footnotesize
+\begin{verbatim}
+MATCH (author:User)-[:POSTED]->(p:Post {postId: 201})-[:TAGGED]->(h:Hashtag)
+OPTIONAL MATCH (liker:User)-[:LIKED]->(p)
+RETURN p.postId AS post_id, 
+       author.username AS author, 
+       collect(DISTINCT h.name) AS hashtags, 
+       collect(DISTINCT liker.username) AS liked_by;
+\end{verbatim}
+\end{tcolorbox}
+
+% --- g) TRUY VẤN LỒNG ---
+\subsubsection{g) Truy vấn Lồng (Subquery)}
+\textbf{Nghiệp vụ:} Tìm các bài viết thịnh hành có số lượt thích lớn hơn số lượt thích trung bình của tất cả các bài viết trong hệ thống.
+\begin{tcolorbox}[title=PostgreSQL - Truy vấn lồng (Subquery với HAVING)]
+\footnotesize
+\begin{verbatim}
+SELECT p.post_id, p.caption, COUNT(l.user_id) AS like_count
+FROM Posts p
+JOIN Likes l ON p.post_id = l.post_id
+GROUP BY p.post_id, p.caption
+HAVING COUNT(l.user_id) > (
+    SELECT AVG(single_post_likes) 
+    FROM (
+        SELECT COUNT(user_id) AS single_post_likes 
+        FROM Likes 
+        GROUP BY post_id
+    ) sub
+);
+\end{verbatim}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Neo4j - Cypher Subquery tính ngưỡng trung bình]
+\footnotesize
+\begin{verbatim}
+MATCH (allP:Post)
+OPTIONAL MATCH (:User)-[r:LIKED]->(allP)
+WITH allP, count(r) AS postLikes
+WITH avg(postLikes) AS avgLikes
+MATCH (p:Post)
+OPTIONAL MATCH (:User)-[r2:LIKED]->(p)
+WITH p, count(r2) AS currentLikes, avgLikes
+WHERE currentLikes > avgLikes
+RETURN p.postId, p.caption, currentLikes, avgLikes;
+\end{verbatim}
+\end{tcolorbox}
+
+% --- h) HÀM TỔNG HỢP ---
+\subsubsection{h) Hàm Tổng hợp (Aggregate Functions \& GROUP BY)}
+\textbf{Nghiệp vụ:} Thống kê tổng số lượng bài viết đã đăng và tổng số lượt thích nhận được theo từng tài khoản người dùng.
+\begin{tcolorbox}[title=PostgreSQL - Hàm tổng hợp GROUP BY]
+\footnotesize
+\begin{verbatim}
+SELECT u.user_id, u.username, 
+       COUNT(DISTINCT p.post_id) AS total_posts,
+       COUNT(l.user_id) AS total_likes_received
+FROM Users u
+LEFT JOIN Posts p ON u.user_id = p.user_id
+LEFT JOIN Likes l ON p.post_id = l.post_id
+GROUP BY u.user_id, u.username
+ORDER BY total_likes_received DESC;
+\end{verbatim}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=Neo4j - Gom nhóm và Tổng hợp tự động]
+\footnotesize
+\begin{verbatim}
+MATCH (u:User)
+OPTIONAL MATCH (u)-[:POSTED]->(p:Post)
+OPTIONAL MATCH (:User)-[l:LIKED]->(p)
+RETURN u.userId AS user_id, 
+       u.username AS username, 
+       count(DISTINCT p) AS total_posts, 
+       count(l) AS total_likes_received
+ORDER BY total_likes_received DESC;
+\end{verbatim}
+\end{tcolorbox}

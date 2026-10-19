@@ -1,0 +1,39 @@
+% ============================================================
+% 3.3. KIẾN TRÚC HỆ THỐNG
+% ============================================================
+
+\subsection{Kiến trúc Hệ thống}
+
+\subsubsection{Mô hình Kiến trúc Tổng thể (Client-Server / 3-Tier Architecture)}
+Hệ thống mạng xã hội chia sẻ hình ảnh (Instagram Clone) được thiết kế theo mô hình kiến trúc phân lớp 3 tầng (Three-Tier Architecture), phân tách độc lập giữa giao diện, logic xử lý và lưu trữ dữ liệu:
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Tầng Trình diễn (Presentation Tier - Client):}
+    Xây dựng trên nền tảng Single Page Application (SPA) sử dụng React / Next.js. Giao tiếp với tầng Backend thông qua giao thức HTTP/HTTPS (RESTful API) và WebSocket cho các thông báo tương tác (thả tim, bình luận) thời gian thực.
+    
+    \item \textbf{Tầng Ứng dụng \& Nghiệp vụ (Application / Business Logic Tier):}
+    Được xây dựng bằng Node.js (Express/NestJS) hoặc Python (FastAPI). Tầng này chịu trách nhiệm:
+    \begin{itemize}[label=\textendash]
+        \item Xác thực và ủy quyền người dùng (JWT, RBAC - Role Based Access Control phân định User và Admin).
+        \item Xử lý quy tắc nghiệp vụ đăng bài, tương tác thích/bình luận và theo dõi.
+        \item Điều phối truy vấn (Data Access Layer): Quyết định truy vấn được định tuyến tới PostgreSQL (dữ liệu quan hệ, tài khoản, bài viết, bình luận, giao dịch like) hay Neo4j (dữ liệu đồ thị người theo dõi, gợi ý bạn bè và mạng lưới hashtag).
+        \item Cơ chế đồng bộ dữ liệu (Data Synchronization Service) nhằm đảm bảo tính nhất quán (Consistency) giữa hai hệ cơ sở dữ liệu.
+    \end{itemize}
+
+    \item \textbf{Tầng Dữ liệu (Data Tier - Polyglot Persistence):}
+    Bao gồm cụm PostgreSQL và cụm Neo4j hoạt động song song, được đóng gói và vận hành qua Docker Container.
+\end{itemize}
+
+\subsubsection{Sơ đồ Kiến trúc Hệ thống}
+% HƯỚNG DẪN: Chèn sơ đồ kiến trúc tổng thể vào Images/system_architecture.png
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.85\linewidth]{Images/system_architecture.png}
+    \begin{tcolorbox}[title=Sơ đồ Khái niệm Kiến trúc Hệ thống (3-Tier Polyglot Persistence)]
+        \centering
+        \textbf{[Client / Frontend (React / Next.js)]} $\longleftrightarrow$ \textbf{[API Gateway / Backend (REST API)]}\\
+        $\Big\Downarrow$ (Data Routing Layer) $\Big\Downarrow$\\
+        \textbf{[PostgreSQL]} (Tài khoản, Bài đăng, Bình luận, Giao dịch Like) \quad $\longleftrightarrow$ \quad \textbf{[Neo4j]} (Đồ thị Theo dõi, Gợi ý bạn bè, Hashtag)
+    \end{tcolorbox}
+    \caption{Sơ đồ kiến trúc tổng thể của hệ thống}
+    \label{fig:system_architecture}
+\end{figure}

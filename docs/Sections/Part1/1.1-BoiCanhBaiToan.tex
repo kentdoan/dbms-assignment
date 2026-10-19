@@ -1,0 +1,29 @@
+% ============================================================
+% 1.1. BỐI CẢNH MIỀN ỨNG DỤNG & BÀI TOÁN ĐẶT RA
+% ============================================================
+
+\subsection{Bối cảnh Miền Ứng dụng \& Bài toán Đặt ra}
+
+\subsubsection{Bối cảnh Miền Ứng dụng}
+Trong kỷ nguyên bùng nổ của mạng xã hội số, các nền tảng chia sẻ hình ảnh và đa phương tiện (tiêu biểu như Instagram, Pinterest, Threads) đã trở thành kênh tương tác, truyền tải thông tin và kết nối cộng đồng không thể thiếu đối với hàng tỷ người dùng trên toàn thế giới. Ứng dụng tập trung vào ba thực thể cốt lõi: \textbf{Người dùng (Users)}, \textbf{Bài viết hình ảnh (Posts)} và \textbf{Mạng lưới quan hệ theo dõi (Followers / Following)}.
+
+Hệ thống mạng xã hội chia sẻ hình ảnh không đơn thuần là một kho lưu trữ siêu dữ liệu của các tệp tin hình ảnh, mà còn phải mô hình hóa và xử lý liên tục các luồng tương tác với tần suất rất cao:
+\begin{itemize}[label=\textbullet]
+    \item Mạng lưới quan hệ theo dõi một chiều (Directed Social Graph) giữa người dùng với nhau.
+    \item Hoạt động tương tác thời gian thực: Đăng tải bài viết hình ảnh kèm chú thích và gắn thẻ chủ đề (Hashtag), thả tim (Likes), bình luận (Comments).
+    \item Nhu cầu khám phá nội dung: Phân phối bảng tin (News Feed) theo thời gian thực và thuật toán gợi ý tài khoản tiềm năng dựa trên những người có chung mạng lưới theo dõi.
+\end{itemize}
+
+\subsubsection{Bài toán Đặt ra và Thách thức về Quản trị Dữ liệu}
+Khi xây dựng và vận hành một nền tảng mạng xã hội chia sẻ hình ảnh, việc chỉ dựa vào một mô hình cơ sở dữ liệu quan hệ truyền thống (Relational Database) sẽ gặp phải những thách thức cốt lõi:
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Dữ liệu có cấu trúc chặt chẽ và tính toàn vẹn cao:} Các thông tin tài khoản người dùng, thông tin chi tiết bài viết, bình luận, và các giao dịch tương tác (như lượt thích/bỏ thích) đòi hỏi tính nhất quán, toàn vẹn dữ liệu nghiêm ngặt theo chuẩn \textbf{ACID} và các ràng buộc khóa ngoại (Cascading Foreign Keys).
+    \item \textbf{Dữ liệu dạng đồ thị kết nối dày đặc:} Nghiệp vụ cốt lõi của mạng xã hội là phân tích mạng lưới kết nối: \textit{"Tìm danh sách người theo dõi chung (Mutual Followers)"}, \textit{"Gợi ý người dùng nên theo dõi dựa trên bạn của bạn (Follower-of-Following / Friend-of-Friend)"}. Trong cơ sở dữ liệu quan hệ thuần túy, các truy vấn này đòi hỏi thực hiện các phép nối (\texttt{JOIN}) nhiều bảng liên tiếp trên bảng quan hệ có kích thước hàng triệu bản ghi, dẫn đến chi phí I/O khổng lồ và suy giảm hiệu năng nghiêm trọng khi độ sâu liên kết tăng lên.
+\end{itemize}
+
+\subsubsection{Lý do Kết hợp PostgreSQL và Neo4j (Kiến trúc Polyglot Persistence)}
+Nhận thức được mỗi mô hình dữ liệu có một thế mạnh riêng biệt không thể thay thế, đề tài đề xuất giải pháp kiến trúc \textbf{Polyglot Persistence} kết hợp giữa hai hệ quản trị cơ sở dữ liệu tiêu biểu:
+\begin{enumerate}
+    \item \textbf{PostgreSQL (Hệ quản trị CSDL Quan hệ):} Đóng vai trò là nguồn dữ liệu chuẩn mực (Source of Truth) cho các thực thể quan hệ, quản lý thông tin tài khoản, xác thực bảo mật, dữ liệu bài đăng, bình luận, trạng thái hệ thống và đảm bảo tính toàn vẹn tham chiếu theo chuẩn ACID.
+    \item \textbf{Neo4j (Hệ quản trị CSDL Đồ thị):} Đóng vai trò là bộ máy phân tích liên kết (Graph Engine), lưu trữ mạng lưới đồ thị người theo dõi (\texttt{[:FOLLOWS]}), quan hệ tương tác (\texttt{[:LIKED]}), và quan hệ gắn thẻ chủ đề (\texttt{[:TAGGED]}). Nhờ cấu trúc lưu trữ đồ thị tự nhiên và tính chất \textit{Index-free Adjacency}, Neo4j giúp thực thi các truy vấn duyệt đồ thị đa bậc và gợi ý kết nối với độ trễ chỉ tính bằng mili-giây.
+\end{enumerate}

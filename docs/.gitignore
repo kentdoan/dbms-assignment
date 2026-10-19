@@ -1,0 +1,22 @@
+# File rác sinh ra khi compile (không cần lưu)
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.lot
+*.lof
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.nav
+*.snm
+*.vrb
+
+# File tạm của editor
+.vscode/
+*.swp
+
+# File PDF (Tùy chọn: Nếu muốn lưu cả file PDF kết quả lên Git thì xóa dòng dưới đi)
+*.pdf

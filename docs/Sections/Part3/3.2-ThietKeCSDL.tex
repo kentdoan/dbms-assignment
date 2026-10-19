@@ -1,0 +1,65 @@
+% ============================================================
+% 3.2. THIẾT KẾ CƠ SỞ DỮ LIỆU
+% ============================================================
+
+\subsection{Thiết kế Cơ sở Dữ liệu}
+
+\subsubsection{Lược đồ Cơ sở Dữ liệu Quan hệ (PostgreSQL)}
+Trong PostgreSQL, cơ sở dữ liệu được chuẩn hóa ở dạng chuẩn 3 (3NF) để giảm thiểu dư thừa dữ liệu và đảm bảo tính toàn vẹn tham chiếu.
+
+\textbf{1. Các bảng thực thể chính:}
+\begin{itemize}[label=\textbullet]
+    \item \texttt{Users}(\underline{\texttt{user\_id}}, \texttt{username}, \texttt{email}, \texttt{password\_hash}, \texttt{full\_name}, \texttt{bio}, \texttt{avatar\_url}, \\ \texttt{created\_at}, \texttt{status})
+    \item \texttt{Posts}(\underline{\texttt{post\_id}}, \texttt{user\_id} $\to$ \texttt{Users}, \texttt{image\_url}, \texttt{caption}, \texttt{created\_at}, \texttt{status})
+    \item \texttt{Comments}(\underline{\texttt{comment\_id}}, \texttt{post\_id} $\to$ \texttt{Posts}, \texttt{user\_id} $\to$ \texttt{Users}, \texttt{content}, \texttt{created\_at})
+    \item \texttt{Likes}(\underline{\texttt{user\_id} $\to$ \texttt{Users}, \texttt{post\_id} $\to$ \texttt{Posts}}, \texttt{created\_at})
+    \item \texttt{Hashtags}(\underline{\texttt{hashtag\_id}}, \texttt{tag\_name})
+    \item \texttt{PostHashtags}(\underline{\texttt{post\_id} $\to$ \texttt{Posts}, \texttt{hashtag\_id} $\to$ \texttt{Hashtags}})
+\end{itemize}
+
+\textbf{2. Sơ đồ Quan hệ Thực thể (ERD):}
+% HƯỚNG DẪN: Đặt hình ERD vào Images/relational_erd.png
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.85\linewidth]{Images/relational_erd.png}
+    \begin{tcolorbox}[title=Minh họa Lược đồ ERD Quan hệ (PostgreSQL)]
+        \centering
+        \textbf{Users} $\xleftarrow{\text{1:N}}$ \textbf{Posts} $\xleftarrow{\text{1:N}}$ \textbf{Comments}\\
+        \textbf{Users} $\xleftarrow{\text{N:1}}$ \textbf{Comments} \qquad \textbf{Users} $\overset{\text{N:N}}{\longleftrightarrow}$ \textbf{Posts} (qua \textbf{Likes})\\
+        \textbf{Posts} $\overset{\text{N:N}}{\longleftrightarrow}$ \textbf{Hashtags} (qua \textbf{PostHashtags})
+    \end{tcolorbox}
+    \caption{Sơ đồ quan hệ thực thể (ERD) trong PostgreSQL}
+    \label{fig:relational_erd}
+\end{figure}
+
+\subsubsection{Lược đồ Dữ liệu Đồ thị (Neo4j)}
+Trong Neo4j, các thực thể và quan hệ được mô hình hóa trực quan dưới dạng đồ thị có hướng (Property Graph Model):
+
+\textbf{1. Định nghĩa các loại Node (Đỉnh):}
+\begin{itemize}[label=\textbullet]
+    \item \texttt{(:User \{userId, username, fullName\})}
+    \item \texttt{(:Post \{postId, caption, createdAt\})}
+    \item \texttt{(:Hashtag \{name\})}
+\end{itemize}
+
+\textbf{2. Định nghĩa các loại Relationship (Cạnh / Mối quan hệ):}
+\begin{itemize}[label=\textbullet]
+    \item \texttt{(:User)-[:FOLLOWS \{since\}]->(:User)}: Quan hệ theo dõi một chiều giữa hai người dùng (A theo dõi B).
+    \item \texttt{(:User)-[:POSTED \{createdAt\}]->(:Post)}: Quan hệ bài viết do người dùng đăng tải.
+    \item \texttt{(:User)-[:LIKED \{createdAt\}]->(:Post)}: Tương tác thả tim bài viết của người dùng.
+    \item \texttt{(:Post)-[:TAGGED]->(:Hashtag)}: Chủ đề hashtag được gắn trong bài viết.
+\end{itemize}
+
+% HƯỚNG DẪN: Đặt hình đồ thị vào Images/graph_schema.png
+\begin{figure}[H]
+    \centering
+    % \includegraphics[width=0.85\linewidth]{Images/graph_schema.png}
+    \begin{tcolorbox}[title=Lược đồ Đồ thị Thuộc tính (Neo4j Property Graph Schema)]
+        \centering
+        \texttt{(:User) -[:FOLLOWS]-> (:User)}\\
+        \texttt{(:User) -[:POSTED]-> (:Post) -[:TAGGED]-> (:Hashtag)}\\
+        \texttt{(:User) -[:LIKED]-> (:Post)}
+    \end{tcolorbox}
+    \caption{Lược đồ đồ thị dữ liệu (Graph Schema) trong Neo4j}
+    \label{fig:graph_schema}
+\end{figure}

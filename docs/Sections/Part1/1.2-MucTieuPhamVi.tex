@@ -1,0 +1,33 @@
+% ============================================================
+% 1.2. MỤC TIÊU & PHẠM VI ĐỀ TÀI
+% ============================================================
+
+\subsection{Mục tiêu \& Phạm vi Đề tài}
+
+\subsubsection{Mục tiêu Đề tài}
+Đề tài hướng tới việc giải quyết bài toán quản trị dữ liệu hỗn hợp trong hệ thống mạng xã hội chia sẻ hình ảnh (Instagram Clone) với các mục tiêu cụ thể sau:
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Nghiên cứu lý thuyết chuyên sâu:} Phân tích, so sánh cơ chế hoạt động nội tại giữa hai hệ quản trị cơ sở dữ liệu đại diện cho hai trường phái: PostgreSQL (Quan hệ) và Neo4j (Đồ thị) trên 5 khía cạnh cốt lõi của môn học Cơ sở Dữ liệu Nâng cao (Lưu trữ \& Quản lý dữ liệu, Chỉ mục, Xử lý truy vấn, Quản lý giao dịch, và Kiểm soát đồng thời).
+    \item \textbf{Xây dựng ứng dụng web thực tế:} Hiện thực hoàn chỉnh một ứng dụng mạng xã hội chia sẻ hình ảnh tinh gọn với đầy đủ các nghiệp vụ thực tế, tích hợp song song cả PostgreSQL và Neo4j.
+    \item \textbf{Thực nghiệm và đánh giá hiệu năng (Benchmark):} Thiết kế các kịch bản kiểm thử đo đạc thực tế trên cùng một tập dữ liệu và các tác vụ nghiệp vụ, từ đó đưa ra hướng dẫn lựa chọn giải pháp cơ sở dữ liệu tối ưu cho từng bài toán thực tế.
+\end{itemize}
+
+\subsubsection{Phạm vi Đề tài}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Phạm vi dữ liệu và đối tượng nghiên cứu:}
+    \begin{itemize}[label=\textendash]
+        \item Hệ quản trị CSDL quan hệ: PostgreSQL phiên bản 15/16.
+        \item Hệ quản trị CSDL đồ thị: Neo4j phiên bản 5.x Community/Enterprise.
+        \item Miền dữ liệu: Mạng xã hội chia sẻ hình ảnh bao gồm Người dùng (Users), Bài viết hình ảnh (Posts), Bình luận (Comments), Lượt thích (Likes), Thẻ chủ đề (Hashtags) và Mạng lưới quan hệ theo dõi (Followers/Following).
+    \end{itemize}
+    \item \textbf{Phạm vi chức năng hệ thống:}
+    \begin{itemize}[label=\textendash]
+        \item Hệ thống đáp ứng 10 yêu cầu chức năng nghiệp vụ trọng tâm (không tính đăng nhập/đăng xuất) cùng các ca sử dụng nền tảng xác thực và quản lý tài khoản do 5 thành viên thiết kế và hiện thực.
+        \item Hiện thực đầy đủ 8 loại thao tác dữ liệu chuẩn mực (Thêm, Xóa, Sửa, Điều kiện đơn, Điều kiện phức, Nối bảng Join, Truy vấn lồng, Hàm tổng hợp).
+    \end{itemize}
+    \item \textbf{Giới hạn của đề tài:}
+    \begin{itemize}[label=\textendash]
+        \item Không đi sâu vào xử lý tệp media video dung lượng lớn qua mạng phân phối nội dung (CDN) thực tế hoặc các cơ chế bảo mật cấp độ ngân hàng.
+        \item Kiểm thử benchmark được thực hiện trên môi trường máy chủ thử nghiệm cục bộ với tải giả lập, tập trung vào so sánh bản chất cơ chế giữa 2 hệ quản trị.
+    \end{itemize}
+\end{itemize}
