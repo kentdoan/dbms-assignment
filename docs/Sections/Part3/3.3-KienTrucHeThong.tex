@@ -2,38 +2,111 @@
 % 3.3. KIẾN TRÚC HỆ THỐNG
 % ============================================================
 
+\clearpage
 \subsection{Kiến trúc Hệ thống}
 
-\subsubsection{Mô hình Kiến trúc Tổng thể (Client-Server / 3-Tier Architecture)}
-Hệ thống mạng xã hội chia sẻ hình ảnh (Instagram Clone) được thiết kế theo mô hình kiến trúc phân lớp 3 tầng (Three-Tier Architecture), phân tách độc lập giữa giao diện, logic xử lý và lưu trữ dữ liệu:
-\begin{itemize}[label=\textbullet]
-    \item \textbf{Tầng Trình diễn (Presentation Tier - Client):}
-    Xây dựng trên nền tảng Single Page Application (SPA) sử dụng React / Next.js. Giao tiếp với tầng Backend thông qua giao thức HTTP/HTTPS (RESTful API) và WebSocket cho các thông báo tương tác (thả tim, bình luận) thời gian thực.
-    
-    \item \textbf{Tầng Ứng dụng \& Nghiệp vụ (Application / Business Logic Tier):}
-    Được xây dựng bằng Node.js (Express/NestJS) hoặc Python (FastAPI). Tầng này chịu trách nhiệm:
-    \begin{itemize}[label=\textendash]
-        \item Xác thực và ủy quyền người dùng (JWT, RBAC - Role Based Access Control phân định User và Admin).
-        \item Xử lý quy tắc nghiệp vụ đăng bài, tương tác thích/bình luận và theo dõi.
-        \item Điều phối truy vấn (Data Access Layer): Quyết định truy vấn được định tuyến tới PostgreSQL (dữ liệu quan hệ, tài khoản, bài viết, bình luận, giao dịch like) hay Neo4j (dữ liệu đồ thị người theo dõi, gợi ý bạn bè và mạng lưới hashtag).
-        \item Cơ chế đồng bộ dữ liệu (Data Synchronization Service) nhằm đảm bảo tính nhất quán (Consistency) giữa hai hệ cơ sở dữ liệu.
-    \end{itemize}
+Ứng dụng web \textbf{instaBK} được thiết kế theo mô hình kiến trúc 3 tầng (3-Tier Architecture) kết hợp cơ chế lưu trữ đa hệ quản trị (Polyglot Persistence). 
 
-    \item \textbf{Tầng Dữ liệu (Data Tier - Polyglot Persistence):}
-    Bao gồm cụm PostgreSQL và cụm Neo4j hoạt động song song, được đóng gói và vận hành qua Docker Container.
-\end{itemize}
+Kiến trúc tổng thể của hệ thống bao gồm ba tầng chính như minh họa trong Hình~\ref{fig:system_architecture}:
 
-\subsubsection{Sơ đồ Kiến trúc Hệ thống}
-% HƯỚNG DẪN: Chèn sơ đồ kiến trúc tổng thể vào Images/system_architecture.png
 \begin{figure}[H]
     \centering
-    % \includegraphics[width=0.85\linewidth]{Images/system_architecture.png}
-    \begin{tcolorbox}[title=Sơ đồ Khái niệm Kiến trúc Hệ thống (3-Tier Polyglot Persistence)]
-        \centering
-        \textbf{[Client / Frontend (React / Next.js)]} $\longleftrightarrow$ \textbf{[API Gateway / Backend (REST API)]}\\
-        $\Big\Downarrow$ (Data Routing Layer) $\Big\Downarrow$\\
-        \textbf{[PostgreSQL]} (Tài khoản, Bài đăng, Bình luận, Giao dịch Like) \quad $\longleftrightarrow$ \quad \textbf{[Neo4j]} (Đồ thị Theo dõi, Gợi ý bạn bè, Hashtag)
-    \end{tcolorbox}
-    \caption{Sơ đồ kiến trúc tổng thể của hệ thống}
+    \resizebox{0.96\textwidth}{!}{%
+    \begin{tikzpicture}[
+        >=stealth,
+        comp/.style={
+            rectangle, draw=blue!50!black, rounded corners=8pt, line width=1pt, fill=blue!2,
+            inner sep=9pt, align=center, font=\small\sffamily
+        },
+        pgcomp/.style={
+            rectangle, draw=blue!75!black, rounded corners=8pt, line width=1.1pt, fill=blue!5,
+            inner sep=9pt, align=center, font=\small\sffamily
+        },
+        neo4jcomp/.style={
+            rectangle, draw=teal!80!black, rounded corners=8pt, line width=1.1pt, fill=teal!5,
+            inner sep=9pt, align=center, font=\small\sffamily
+        },
+        conn/.style={
+            <->, line width=1.6pt, draw=blue!75!black
+        },
+        conngraph/.style={
+            <->, line width=1.6pt, draw=teal!85!black
+        },
+        arrlabel/.style={
+            font=\small\sffamily, fill=white, inner sep=3.5pt, rounded corners=3pt, align=center, draw=gray!40, line width=0.6pt
+        }
+    ]
+
+        % 1. TẦNG GIAO DIỆN (CLIENT TIER)
+        \node[comp, minimum width=13.6cm, fill=white] (client) {
+            {\normalsize\textbf{\textsf{Tầng Giao diện (Presentation Tier) --- React SPA}}}\\[0.25em]
+            \footnotesize Trình duyệt Web $\cdot$ Hiển thị giao diện người dùng $\cdot$ Giao tiếp bất đồng bộ qua HTTP REST API
+        };
+
+        % 2. TẦNG ỨNG DỤNG (APPLICATION TIER)
+        \node[comp, minimum width=13.6cm, below=1.25cm of client, fill=white] (backend) {
+            {\normalsize\textbf{\textsf{Tầng Ứng dụng (Application Tier) --- NestJS / Node.js Backend}}}\\[0.4em]
+            \footnotesize
+            \begin{tabular}{c@{\hspace{0.9cm}}c@{\hspace{0.9cm}}c}
+                \textbf{Auth \& User Module} & \textbf{Post \& Feed Module} & \textbf{Social Graph Service} \\
+                Xác thực JWT / Phân quyền & CRUD bài viết, tương tác thích, bình luận & Gợi ý bạn bè qua Neo4j Driver
+            \end{tabular}
+        };
+
+        % 3. TẦNG CƠ SỞ DỮ LIỆU (DATABASE TIER)
+        \node[pgcomp, minimum width=6.5cm, minimum height=2.5cm, below left=1.35cm and 0.3cm of backend.south] (postgres) {
+            {\normalsize\textbf{\textsf{PostgreSQL 17}}}\\[0.15em]
+            \scriptsize
+            \begin{tabular}{l}
+                $\bullet$ ORM: \textbf{Prisma} (\texttt{@prisma/client})\\
+                $\bullet$ Quản lý: Accounts, Users, Posts, Comments\\
+                $\bullet$ Likes, Hashtags, Follows (Quan hệ M:N)\\
+            \end{tabular}
+        };
+
+        \node[neo4jcomp, minimum width=6.5cm, minimum height=2.5cm, below right=1.35cm and 0.3cm of backend.south] (neo4j) {
+            {\normalsize\textbf{\textsf{Neo4j 5.26}}}\\[0.15em]
+            \scriptsize
+            \begin{tabular}{l}
+                $\bullet$ Driver: \textbf{\texttt{neo4j-driver}} (Bolt Protocol)\\
+                $\bullet$ Đỉnh: \texttt{(:User \{userId, username\})}\\
+                $\bullet$ Cạnh: \texttt{[:FOLLOWS \{since\}]}\\
+            \end{tabular}
+        };
+
+        % MŨI TÊN KẾT NỐI
+        % Client <-> Backend
+        \draw[conn] (client.south) -- (backend.north)
+            node[midway, arrlabel] {\textbf{HTTP REST API}\\(JSON, JWT Bearer)};
+
+        % Backend <-> PostgreSQL
+        \draw[conn] (backend.south -| postgres.north) -- (postgres.north)
+            node[midway, arrlabel] {\textbf{Prisma ORM} (SQL Queries)\\Port 5432};
+
+        % Backend <-> Neo4j
+        \draw[conngraph] (backend.south -| neo4j.north) -- (neo4j.north)
+            node[midway, arrlabel] {\textbf{\texttt{neo4j-driver}} (Cypher Queries)\\Port 7687};
+
+    \end{tikzpicture}%
+    }
+    \vspace{-0.2cm}
+    \caption{Sơ đồ Kiến trúc Hệ thống instaBK (3-Tier Polyglot Persistence)}
     \label{fig:system_architecture}
+    \vspace{-0.2cm}
 \end{figure}
+
+\textbf{1. Tầng Giao diện (Presentation Tier):}
+\begin{itemize}[label=\textbullet, noitemsep, topsep=1pt]
+    \item Xây dựng bằng thư viện \textbf{React SPA} chạy trên trình duyệt; hiển thị bảng tin News Feed, trang cá nhân, tìm kiếm hashtag và xử lý tương tác bất đồng bộ qua HTTP REST API (JSON).
+\end{itemize}
+
+\textbf{2. Tầng Ứng dụng (Application Tier):}
+\begin{itemize}[label=\textbullet, noitemsep, topsep=1pt]
+    \item Máy chủ trung gian xây dựng trên \textbf{Node.js / NestJS}, chịu trách nhiệm xác thực JWT, kiểm tra tính hợp lệ dữ liệu và điều phối truy vấn tới đúng cơ sở dữ liệu.
+\end{itemize}
+
+\textbf{3. Tầng Cơ sở Dữ liệu (Database Tier - Polyglot Persistence):}
+\begin{itemize}[label=\textbullet, noitemsep, topsep=1pt]
+    \item \textbf{PostgreSQL 17:} Lưu trữ toàn bộ thực thể quan hệ, tương tác an toàn qua \textbf{Prisma ORM} (\texttt{@prisma/client}).
+    \item \textbf{Neo4j 5.26:} Quản lý mạng liên kết \texttt{User} và quan hệ \texttt{FOLLOWS}, kết nối trực tiếp qua \textbf{\texttt{neo4j-driver}} để tối ưu thuật toán gợi ý bạn bè (UC09).
+\end{itemize}

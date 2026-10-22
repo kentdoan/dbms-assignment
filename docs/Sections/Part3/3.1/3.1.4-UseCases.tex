@@ -8,8 +8,8 @@
 \begin{figure}[H]
     \centering
     % Thay đường dẫn tới file ảnh sơ đồ Use Case của nhóm bạn
-    % \includegraphics[width=0.9\textwidth]{figures/usecase_diagram.png}
-    \caption{}
+    \includegraphics[width=\textwidth, height=0.85\textheight, keepaspectratio]{Images/usecase-diagram.png}
+    \caption{Sơ đồ Use Case tổng quát của hệ thống}
     \label{fig:usecase_overview}
 \end{figure}
 
@@ -38,17 +38,17 @@ Dưới đây là bảng ánh xạ các Use-case sang loại truy vấn ứng v�
 \textbf{Mã UC} & \textbf{Tên ca sử dụng} & \textbf{Tác nhân} & \textbf{CSDL} & \textbf{Loại truy vấn} \\ \hline
 UC01 & Xác thực tài khoản & Người dùng / Quản trị viên & PostgreSQL & (a) Insert, (d) Single condition \\ \hline
 UC02 & Quản lý thông tin hồ sơ & Người dùng & PostgreSQL & (c) Update, (d) Single condition \\ \hline
-UC03 & Đăng tải bài viết hình ảnh & Người dùng & PostgreSQL + Neo4j & (a) Insert \\ \hline
-UC04 & Chỉnh sửa bài viết & Người dùng & PostgreSQL + Neo4j & (b) Delete, (c) Update \\ \hline
-UC05 & Tương tác nút Thích & Người dùng & PostgreSQL + Neo4j & (a) Insert, (b) Delete, Transaction \\ \hline
+UC03 & Đăng tải bài viết hình ảnh & Người dùng & PostgreSQL & (a) Insert \\ \hline
+UC04 & Chỉnh sửa bài viết & Người dùng & PostgreSQL & (c) Update \\ \hline
+UC05 & Tương tác nút Thích & Người dùng & PostgreSQL & (a) Insert, (b) Delete, Transaction \\ \hline
 UC06 & Bình luận bài viết & Người dùng & PostgreSQL & (a) Insert, (f) Join \\ \hline
-UC07 & Quản lý quan hệ Theo dõi & Người dùng & Neo4j + PostgreSQL & (a) Insert, (b) Delete \\ \hline
-UC08 & Bảng tin cá nhân hóa & Người dùng & PostgreSQL + Neo4j & (e) Composite condition, Graph Traversal \\ \hline
+UC07 & Quản lý quan hệ Theo dõi & Người dùng & Neo4j / PostgreSQL & (a) Insert, (b) Delete \\ \hline
+UC08 & Bảng tin cá nhân hóa & Người dùng & PostgreSQL & (e) Composite condition, (f) Join \\ \hline
 UC09 & Gợi ý tài khoản nên theo dõi & Người dùng & Neo4j & Graph Traversal (Người theo dõi chung) \\ \hline
 UC10 & Khám phá bài viết thịnh hành & Người dùng & PostgreSQL & (g) Subquery \\ \hline
 UC11 & Báo cáo thống kê tương tác & Người dùng & PostgreSQL & (h) Aggregate functions \\ \hline
 UC12 & Quản lý tài khoản người dùng & Quản trị viên & PostgreSQL & (c) Update, (d) Single condition \\ \hline
-UC13 & Xóa bài viết & Người dùng & PostgreSQL + Neo4j & (b) Delete \\ \hline
+UC13 & Xóa bài viết & Người dùng & PostgreSQL & (b) Delete \\ \hline
 \end{tabularx}
 \caption{Ma trận ánh xạ Use-case sang Cơ sở Dữ liệu và Loại truy vấn tương ứng}
 \label{tab:usecase_mapping}
