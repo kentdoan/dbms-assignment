@@ -1,15 +1,11 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
-import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(
-    private readonly configService: ConfigService,
-    private readonly prisma: PrismaService,
-  ) {
+  constructor(private readonly configService: ConfigService) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (request: any) => {
@@ -26,23 +22,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
-    // payload contains { id: account.id, userId: account.user_id, role: account.role, email: account.email }
-    const account = await this.prisma.accounts.findUnique({
-      where: { id: payload.id },
-      include: { user: true },
-    });
-
-    if (!account || account.status === 'banned') {
-      throw new UnauthorizedException('Tài khoản không hợp lệ hoặc đã bị khóa');
-    }
-
     return {
-      accountId: account.id,
-      userId: account.user_id,
-      email: account.email,
-      role: account.role,
-      username: account.user.username,
-      fullName: account.user.full_name,
+      accountId: payload.id,
+      userId: payload.userId || payload.id,
+      email: payload.email,
+      role: payload.role || 'user',
+      username: payload.username,
     };
   }
 }

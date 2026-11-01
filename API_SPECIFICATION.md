@@ -1,9 +1,10 @@
-# ĐẶC TẢ CHI TIẾT API & PHÂN CHIA CÔNG VIỆC BACKEND (instaBK)
+# ĐẶC TẢ CHI TIẾT API HỆ THỐNG (instaBK API SPECIFICATION)
 
 > **Dự án:** instaBK - Hệ thống mạng xã hội chia sẻ hình ảnh & kết nối bạn bè  
 > **Môn học:** Hệ thống Quản trị Cơ sở Dữ liệu (DBMS - CO2013) - HK261  
 > **Kiến trúc:** Polyglot Persistence (PostgreSQL 17 + Neo4j 5.26 Bolt Driver + NestJS 11 TypeScript)  
 > **Chuẩn Response Envelope:** Kế thừa từ `cybersoft-capstone-backend`  
+> **Kế hoạch phân công công việc & Git Branch:** Chi tiết xem tại [tasks.md](file:///home/kent/code/dbms-assignment/tasks.md)  
 
 ---
 
@@ -35,66 +36,54 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
 
 ---
 
-## 2. BẢNG PHÂN CHIA TRÁCH NHIỆM 4 THÀNH VIÊN BACKEND
+## 2. DANH MỤC TOÀN BỘ 31 API ENDPOINTS
 
-*Ghi chú: Thành viên **Trần Lê Minh** (MSSV: 2312093) không phụ trách lập trình backend (0 API).*
-
-| STT | Họ và Tên | MSSV | Vai trò | Module đảm nhiệm | Số lượng API | Trọng tâm kỹ thuật & Nghiệp vụ |
-| :---: | :--- | :---: | :--- | :--- | :---: | :--- |
-| 1 | **Đoàn Việt Đức** *(Trưởng nhóm)* | 2310768 | Backend Lead | `Auth Module`<br>`User Module` *(Follow Graph/Neo4j)* | **8 APIs** | Setup Docker, NestJS, Prisma, Neo4j Bolt, JWT Strategy, Quản lý đồ thị Follow 2 chiều, Concurrency Control |
-| 2 | **Vũ Minh Châu** | 2310339 | Backend Dev | `Post Module` *(Bài viết & Bình luận)*<br>`Interaction Module` *(Xóa Comment)* | **8 APIs** | CRUD Bài viết & Hashtags, Transaction lưu trữ, Cascade Deletion bình luận, Ràng buộc khóa ngoại |
-| 3 | **Nguyễn Trung Nguyên** | 2011710 | Backend Dev | `Feed Module`<br>`Interaction Module` *(Thả tim / Like)* | **7 APIs** | Timeline Home Feed (JOIN nhiều bảng), Explore Trending, Phân tích EXPLAIN ANALYZE, Gợi ý bạn bè Neo4j |
-| 4 | **Nguyễn Tuấn Anh** | 2210112 | Backend Dev | `User Module` *(Hồ sơ cá nhân)*<br>`Admin Module` *(Quản trị & Thống kê)* | **8 APIs** | CRUD Profile, Quản trị viên Khóa/Mở tài khoản, Quản trị bài viết, Báo cáo Aggregations (COUNT, GROUP BY, HAVING) |
-
----
-
-## 3. DANH MỤC TOÀN BỘ 31 API ENDPOINTS
-
-| STT | Phương thức | Đường dẫn API | Tên chức năng | Use Case | CRUD | DBMS | Người phụ trách |
-| :---: | :---: | :--- | :--- | :---: | :---: | :---: | :--- |
-| **I** | **AUTH MODULE** | | | | | | **ĐOÀN VIỆT ĐỨC** |
-| 1 | `POST` | `/api/auth/register` | Đăng ký tài khoản mới | UC01 | **[C]** | Postgres + Neo4j | Đoàn Việt Đức |
-| 2 | `POST` | `/api/auth/login` | Đăng nhập tài khoản | UC01 | **[R]** | PostgreSQL | Đoàn Việt Đức |
-| 3 | `POST` | `/api/auth/refresh` | Cấp lại Access Token | UC01 | **[U]** | JWT Verify | Đoàn Việt Đức |
-| 4 | `POST` | `/api/auth/logout` | Đăng xuất hệ thống | UC01 | **[U]** | Express Session | Đoàn Việt Đức |
-| 5 | `GET` | `/api/auth/me` | Lấy thông tin tài khoản hiện tại | UC01 | **[R]** | PostgreSQL | Đoàn Việt Đức |
-| **II**| **USER MODULE** | | | | | | **NGUYỄN TUẤN ANH & ĐOÀN VIỆT ĐỨC** |
-| 6 | `GET` | `/api/users/:id` | Lấy hồ sơ công khai người dùng | UC02 | **[R]** | PostgreSQL | Nguyễn Tuấn Anh |
-| 7 | `PATCH`| `/api/users/me` | Cập nhật hồ sơ bản thân | UC02 | **[U]** | PostgreSQL | Nguyễn Tuấn Anh |
-| 8 | `POST` | `/api/users/:id/follow` | Theo dõi người dùng khác | UC07 | **[C]** | Postgres + Neo4j | Đoàn Việt Đức |
-| 9 | `DELETE`| `/api/users/:id/follow`| Hủy theo dõi người dùng | UC07 | **[D]** | Postgres + Neo4j | Đoàn Việt Đức |
-| 10 | `GET` | `/api/users/:id/followers` | Danh sách người theo dõi | UC02 | **[R]** | PostgreSQL | Đoàn Việt Đức |
-| 11 | `GET` | `/api/users/:id/following` | Danh sách đang theo dõi | UC02 | **[R]** | PostgreSQL | Đoàn Việt Đức |
-| **III**| **POST MODULE** | | | | | | **VŨ MINH CHÂU** |
-| 12 | `POST` | `/api/posts` | Đăng bài viết + gắn hashtags | UC03 | **[C]** | Postgres + Neo4j | Vũ Minh Châu |
-| 13 | `GET` | `/api/posts` | Danh sách bài viết công khai | UC03 | **[R]** | PostgreSQL | Vũ Minh Châu |
-| 14 | `GET` | `/api/posts/:id` | Xem chi tiết bài viết | UC03 | **[R]** | PostgreSQL | Vũ Minh Châu |
-| 15 | `PATCH`| `/api/posts/:id` | Sửa caption bài viết của mình | UC04 | **[U]** | PostgreSQL | Vũ Minh Châu |
-| 16 | `DELETE`| `/api/posts/:id` | Xóa bài viết (cascade delete) | UC13 | **[D]** | Postgres + Neo4j | Vũ Minh Châu |
-| 17 | `GET` | `/api/posts/:id/comments` | Lấy danh sách bình luận bài viết | UC06 | **[R]** | PostgreSQL | Vũ Minh Châu |
-| 18 | `POST` | `/api/posts/:id/comments` | Thêm bình luận vào bài viết | UC06 | **[C]** | PostgreSQL | Vũ Minh Châu |
-| 19 | `GET` | `/api/posts/user/:userId` | Danh sách bài viết theo user | UC03 | **[R]** | PostgreSQL | Vũ Minh Châu |
-| **IV**| **INTERACTION MODULE** | | | | | | **NGUYỄN TRUNG NGUYÊN & VŨ MINH CHÂU** |
-| 20 | `POST` | `/api/posts/:id/like` | Thả tim bài viết | UC05 | **[C]** | Postgres + Neo4j | Nguyễn Trung Nguyên |
-| 21 | `DELETE`| `/api/posts/:id/like` | Bỏ thả tim bài viết | UC05 | **[D]** | Postgres + Neo4j | Nguyễn Trung Nguyên |
-| 22 | `GET` | `/api/posts/:id/likes` | Danh sách người thả tim bài viết | UC05 | **[R]** | PostgreSQL | Nguyễn Trung Nguyên |
-| 23 | `DELETE`| `/api/comments/:id` | Xóa bình luận | UC06 | **[D]** | PostgreSQL | Vũ Minh Châu |
-| **V** | **FEED MODULE** | | | | | | **NGUYỄN TRUNG NGUYÊN** |
-| 24 | `GET` | `/api/feed` | Bảng tin cá nhân (Home Feed) | UC08 | **[R]** | PostgreSQL | Nguyễn Trung Nguyên |
-| 25 | `GET` | `/api/feed/explore` | Bảng tin khám phá thịnh hành | UC10 | **[R]** | PostgreSQL | Nguyễn Trung Nguyên |
-| 26 | `GET` | `/api/hashtags/trending` | Top hashtag thịnh hành nhất | UC10 | **[R]** | PostgreSQL | Nguyễn Trung Nguyên |
-| 27 | `GET` | `/api/users/suggestions` | Gợi ý bạn bè qua đồ thị bạn chung | UC09 | **[R]** | **100% Neo4j** | Nguyễn Trung Nguyên |
-| **VI**| **ADMIN MODULE** | | | | | | **NGUYỄN TUẤN ANH** |
-| 28 | `GET` | `/api/admin/users` | Danh sách tài khoản hệ thống | UC12 | **[R]** | PostgreSQL | Nguyễn Tuấn Anh |
-| 29 | `PATCH`| `/api/admin/users/:id/status`| Khóa / Mở khóa tài khoản | UC12 | **[U]** | PostgreSQL | Nguyễn Tuấn Anh |
-| 30 | `GET` | `/api/admin/posts` | Quản lý bài viết toàn hệ thống | UC12 | **[R]** | PostgreSQL | Nguyễn Tuấn Anh |
-| 31 | `GET` | `/api/admin/analytics/overview` | Thống kê tổng quan Dashboard | UC11 | **[R]** | PostgreSQL | Nguyễn Tuấn Anh |
+| STT | Phương thức | Đường dẫn API | Tên chức năng | Use Case | CRUD | DBMS |
+| :---: | :---: | :--- | :--- | :---: | :---: | :--- |
+| **I** | **AUTH MODULE** | | | | | |
+| 1 | `POST` | `/api/auth/register` | Đăng ký tài khoản mới | UC01 | **[C]** | Postgres + Neo4j |
+| 2 | `POST` | `/api/auth/login` | Đăng nhập tài khoản | UC01 | **[R]** | PostgreSQL |
+| 3 | `POST` | `/api/auth/refresh` | Cấp lại Access Token | UC01 | **[U]** | JWT Verify |
+| 4 | `POST` | `/api/auth/logout` | Đăng xuất hệ thống | UC01 | **[U]** | Express Session |
+| 5 | `GET` | `/api/auth/me` | Lấy thông tin tài khoản hiện tại | UC01 | **[R]** | PostgreSQL |
+| **II**| **USER PROFILE MODULE** | | | | | |
+| 6 | `GET` | `/api/users/:id` | Lấy hồ sơ công khai người dùng | UC02 | **[R]** | PostgreSQL |
+| 7 | `PATCH`| `/api/users/me` | Cập nhật hồ sơ bản thân | UC02 | **[U]** | PostgreSQL |
+| 8 | `GET` | `/api/users/:id/followers` | Danh sách người theo dõi | UC02 | **[R]** | PostgreSQL |
+| 9 | `GET` | `/api/users/:id/following` | Danh sách đang theo dõi | UC02 | **[R]** | PostgreSQL |
+| **III**| **SOCIAL GRAPH & FOLLOW MODULE** | | | | | |
+| 10 | `POST` | `/api/users/:id/follow` | Theo dõi người dùng khác | UC07 | **[C]** | Postgres + Neo4j |
+| 11 | `DELETE`| `/api/users/:id/follow`| Hủy theo dõi người dùng | UC07 | **[D]** | Postgres + Neo4j |
+| 12 | `GET` | `/api/users/suggestions` | Gợi ý bạn bè qua đồ thị bạn chung | UC09 | **[R]** | **100% Neo4j** |
+| **IV**| **POST MODULE** | | | | | |
+| 13 | `POST` | `/api/posts` | Đăng bài viết + gắn hashtags | UC03 | **[C]** | Postgres + Neo4j |
+| 14 | `GET` | `/api/posts` | Danh sách bài viết công khai | UC03 | **[R]** | PostgreSQL |
+| 15 | `GET` | `/api/posts/:id` | Xem chi tiết bài viết | UC03 | **[R]** | PostgreSQL |
+| 16 | `PATCH`| `/api/posts/:id` | Sửa caption bài viết của mình | UC04 | **[U]** | PostgreSQL |
+| 17 | `DELETE`| `/api/posts/:id` | Xóa bài viết (cascade delete) | UC13 | **[D]** | Postgres + Neo4j |
+| 18 | `GET` | `/api/posts/:id/comments` | Lấy danh sách bình luận bài viết | UC06 | **[R]** | PostgreSQL |
+| 19 | `POST` | `/api/posts/:id/comments` | Thêm bình luận vào bài viết | UC06 | **[C]** | PostgreSQL |
+| 20 | `DELETE`| `/api/comments/:id` | Xóa bình luận | UC06 | **[D]** | PostgreSQL |
+| **V** | **INTERACTION MODULE (LIKES)** | | | | | |
+| 21 | `POST` | `/api/posts/:id/like` | Thả tim bài viết | UC05 | **[C]** | Postgres + Neo4j |
+| 22 | `DELETE`| `/api/posts/:id/like` | Bỏ thả tim bài viết | UC05 | **[D]** | Postgres + Neo4j |
+| 23 | `GET` | `/api/posts/:id/likes` | Danh sách người thả tim bài viết | UC05 | **[R]** | PostgreSQL |
+| **VI**| **FEED MODULE** | | | | | |
+| 24 | `GET` | `/api/feed` | Bảng tin cá nhân (Home Feed) | UC08 | **[R]** | PostgreSQL |
+| 25 | `GET` | `/api/feed/explore` | Bảng tin khám phá thịnh hành | UC10 | **[R]** | PostgreSQL |
+| 26 | `GET` | `/api/hashtags/trending` | Top hashtag thịnh hành nhất | UC10 | **[R]** | PostgreSQL |
+| 27 | `GET` | `/api/feed/suggestions` | Gợi ý bạn bè hiển thị trên Feed | UC09 | **[R]** | **100% Neo4j** |
+| **VII**| **ADMIN MODULE** | | | | | |
+| 28 | `GET` | `/api/admin/users` | Danh sách tài khoản hệ thống | UC12 | **[R]** | PostgreSQL |
+| 29 | `PATCH`| `/api/admin/users/:id/status`| Khóa / Mở khóa tài khoản | UC12 | **[U]** | PostgreSQL |
+| 30 | `GET` | `/api/admin/posts` | Quản lý bài viết toàn hệ thống | UC12 | **[R]** | PostgreSQL |
+| 31 | `GET` | `/api/admin/analytics/overview` | Thống kê tổng quan Dashboard | UC11 | **[R]** | PostgreSQL |
 
 ---
 
-## 4. ĐẶC TẢ CHI TIẾT TỪNG API ENDPOINT
+## 3. ĐẶC TẢ CHI TIẾT TỪNG API ENDPOINT
 
-### 4.1. AUTH MODULE (Phụ trách: Đoàn Việt Đức)
+### 3.1. AUTH MODULE
 
 #### 1. Đăng ký tài khoản người dùng (`POST /api/auth/register`)
 - **Quyền truy cập:** Công khai (`@Public()`)
@@ -230,9 +219,9 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
 
 ---
 
-### 4.2. USER MODULE (Phụ trách: Nguyễn Tuấn Anh & Đoàn Việt Đức)
+### 3.2. USER MODULE
 
-#### 6. Xem hồ sơ người dùng (`GET /api/users/:id`) - Phụ trách: Nguyễn Tuấn Anh
+#### 6. Xem hồ sơ người dùng (`GET /api/users/:id`)
 - **Quyền truy cập:** Công khai (`@Public()`)
 - **Params:** `id` (số nguyên)
 - **Response Success (200 OK):**
@@ -257,7 +246,7 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
 - **Error Responses:**
   - `404 Not Found`: `{"statusCode": 404, "message": "Không tìm thấy người dùng", "content": null, "dateTime": "..."}`
 
-#### 7. Cập nhật thông tin hồ sơ cá nhân (`PATCH /api/users/me`) - Phụ trách: Nguyễn Tuấn Anh
+#### 7. Cập nhật thông tin hồ sơ cá nhân (`PATCH /api/users/me`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Request Body:**
   ```json
@@ -284,7 +273,45 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   ```
 - **Error Responses:** `401 Unauthorized`, `400 Bad Request`.
 
-#### 8. Theo dõi người dùng khác (`POST /api/users/:id/follow`) - Phụ trách: Đoàn Việt Đức
+#### 8. Danh sách người theo dõi (Followers) (`GET /api/users/:id/followers`)
+- **Query Params:** `pageIndex=1&pageSize=10`
+- **Response Success (200 OK):**
+  ```json
+  {
+    "statusCode": 200,
+    "message": "Lấy danh sách người theo dõi thành công",
+    "content": {
+      "total": 1,
+      "pageIndex": 1,
+      "pageSize": 10,
+      "items": [
+        { "id": 1, "username": "vietduc", "full_name": "Đoàn Việt Đức", "avatar_url": null }
+      ]
+    },
+    "dateTime": "2026-11-01T16:00:00.000Z"
+  }
+  ```
+
+#### 9. Danh sách đang theo dõi (Following) (`GET /api/users/:id/following`)
+- **Query Params:** `pageIndex=1&pageSize=10`
+- **Response Success (200 OK):**
+  ```json
+  {
+    "statusCode": 200,
+    "message": "Lấy danh sách đang theo dõi thành công",
+    "content": {
+      "total": 1,
+      "pageIndex": 1,
+      "pageSize": 10,
+      "items": [
+        { "id": 2, "username": "minhchau", "full_name": "Vũ Minh Châu", "avatar_url": null }
+      ]
+    },
+    "dateTime": "2026-11-01T16:00:00.000Z"
+  }
+  ```
+
+#### 10. Theo dõi người dùng khác (`POST /api/users/:id/follow`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Params:** `id` (ID người muốn follow)
 - **Thực thi DBMS:**
@@ -304,7 +331,7 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   - `404 Not Found`: Không tìm thấy người dùng mục tiêu.
   - `409 Conflict`: Đã theo dõi người này trước đó.
 
-#### 9. Hủy theo dõi người dùng (`DELETE /api/users/:id/follow`) - Phụ trách: Đoàn Việt Đức
+#### 11. Hủy theo dõi người dùng (`DELETE /api/users/:id/follow`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Params:** `id`
 - **Thực thi DBMS:**
@@ -321,49 +348,40 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   ```
 - **Error Responses:** `404 Not Found`: Chưa từng theo dõi người dùng này.
 
-#### 10. Danh sách người theo dõi (Followers) (`GET /api/users/:id/followers`) - Phụ trách: Đoàn Việt Đức
-- **Query Params:** `pageIndex=1&pageSize=10`
-- **Response Success (200 OK):**
-  ```json
-  {
-    "statusCode": 200,
-    "message": "Lấy danh sách người theo dõi thành công",
-    "content": {
-      "total": 1,
-      "pageIndex": 1,
-      "pageSize": 10,
-      "items": [
-        { "id": 1, "username": "vietduc", "full_name": "Đoàn Việt Đức", "avatar_url": null }
-      ]
-    },
-    "dateTime": "2026-11-01T16:00:00.000Z"
-  }
+#### 12. Gợi ý bạn bè qua đồ thị bạn chung (`GET /api/users/suggestions`)
+- **Header:** `Authorization: Bearer <accessToken>`
+- **Query Params:** `limit=5`
+- **Thực thi DBMS (100% Neo4j Bolt Cypher Friend-of-Friends):**
+  ```cypher
+  MATCH (u:User {userId: $userId})-[:FOLLOWS]->(friend:User)-[:FOLLOWS]->(fof:User)
+  WHERE fof.userId <> $userId AND NOT (u)-[:FOLLOWS]->(fof)
+  RETURN fof.userId AS suggestedUserId, fof.username AS username, COUNT(friend) AS mutualCount
+  ORDER BY mutualCount DESC
+  LIMIT $limit
   ```
-
-#### 11. Danh sách đang theo dõi (Following) (`GET /api/users/:id/following`) - Phụ trách: Đoàn Việt Đức
-- **Query Params:** `pageIndex=1&pageSize=10`
 - **Response Success (200 OK):**
   ```json
   {
     "statusCode": 200,
-    "message": "Lấy danh sách đang theo dõi thành công",
-    "content": {
-      "total": 1,
-      "pageIndex": 1,
-      "pageSize": 10,
-      "items": [
-        { "id": 2, "username": "minhchau", "full_name": "Vũ Minh Châu", "avatar_url": null }
-      ]
-    },
+    "message": "Lấy danh sách gợi ý kết bạn thành công",
+    "content": [
+      {
+        "userId": 3,
+        "username": "trungnguyen",
+        "full_name": "Nguyễn Trung Nguyên",
+        "avatar_url": null,
+        "mutualFollowersCount": 4
+      }
+    ],
     "dateTime": "2026-11-01T16:00:00.000Z"
   }
   ```
 
 ---
 
-### 4.3. POST MODULE (Phụ trách: Vũ Minh Châu)
+### 3.3. POST MODULE
 
-#### 12. Tạo bài viết mới (`POST /api/posts`)
+#### 13. Tạo bài viết mới (`POST /api/posts`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Request Body:**
   ```json
@@ -398,7 +416,7 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   ```
 - **Error Responses:** `400 Bad Request`, `401 Unauthorized`.
 
-#### 13. Danh sách bài viết công khai (`GET /api/posts`)
+#### 14. Danh sách bài viết công khai (`GET /api/posts`)
 - **Quyền truy cập:** Công khai (`@Public()`)
 - **Query Params:** `pageIndex=1&pageSize=10&keyword=Hà Nội`
 - **Response Success (200 OK):**
@@ -429,11 +447,11 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   }
   ```
 
-#### 14. Chi tiết một bài viết (`GET /api/posts/:id`)
+#### 15. Chi tiết một bài viết (`GET /api/posts/:id`)
 - **Response Success (200 OK):** Trả về đối tượng `PostItemDto`.
 - **Error Responses:** `404 Not Found`.
 
-#### 15. Chỉnh sửa bài viết (`PATCH /api/posts/:id`)
+#### 16. Chỉnh sửa bài viết (`PATCH /api/posts/:id`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Request Body:**
   ```json
@@ -443,13 +461,13 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   ```
 - **Error Responses:** `403 Forbidden` (Nếu không phải tác giả bài viết), `404 Not Found`.
 
-#### 16. Xóa bài viết (`DELETE /api/posts/:id`)
+#### 17. Xóa bài viết (`DELETE /api/posts/:id`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Cơ chế:** Kiểm tra tác giả bài viết hoặc tài khoản `admin`. Xóa bản ghi trong `posts` (PostgreSQL tự động cascade xóa `comments`, `likes`, `tagged_with`). Đồng thời xóa node trên Neo4j (`MATCH (p:Post {postId: $postId}) DETACH DELETE p`).
 - **Response Success (200 OK):** `{"statusCode": 200, "message": "Xóa bài viết thành công", "content": {"success": true}, "dateTime": "..."}`
 - **Error Responses:** `403 Forbidden`, `404 Not Found`.
 
-#### 17. Danh sách bình luận của bài viết (`GET /api/posts/:id/comments`)
+#### 18. Danh sách bình luận của bài viết (`GET /api/posts/:id/comments`)
 - **Query Params:** `pageIndex=1&pageSize=10`
 - **Response Success (200 OK):**
   ```json
@@ -473,7 +491,7 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   }
   ```
 
-#### 18. Thêm bình luận vào bài viết (`POST /api/posts/:id/comments`)
+#### 19. Thêm bình luận vào bài viết (`POST /api/posts/:id/comments`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Request Body:**
   ```json
@@ -484,15 +502,25 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
 - **Response Success (201 Created):** Trả về bản ghi bình luận mới tạo kèm thông tin user.
 - **Error Responses:** `400 Bad Request` (Nội dung trống), `404 Not Found` (Bài viết không tồn tại).
 
-#### 19. Danh sách bài viết của một người dùng (`GET /api/posts/user/:userId`)
-- **Query Params:** `pageIndex=1&pageSize=10`
-- **Response Success (200 OK):** Danh sách bài viết của `userId` được chỉ định.
+#### 20. Xóa bình luận (`DELETE /api/comments/:id`)
+- **Header:** `Authorization: Bearer <accessToken>`
+- **Quyền hạn:** Chủ bình luận, chủ bài viết, hoặc tài khoản `admin`.
+- **Response Success (200 OK):**
+  ```json
+  {
+    "statusCode": 200,
+    "message": "Đã xóa bình luận thành công",
+    "content": { "success": true, "message": "Đã xóa bình luận thành công" },
+    "dateTime": "2026-11-01T16:00:00.000Z"
+  }
+  ```
+- **Error Responses:** `403 Forbidden`, `404 Not Found`.
 
 ---
 
-### 4.4. INTERACTION MODULE (Phụ trách: Nguyễn Trung Nguyên & Vũ Minh Châu)
+### 3.4. INTERACTION MODULE
 
-#### 20. Thả tim bài viết (`POST /api/posts/:id/like`) - Phụ trách: Nguyễn Trung Nguyên
+#### 21. Thả tim bài viết (`POST /api/posts/:id/like`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Thực thi DBMS:**
   - *PostgreSQL:* `INSERT INTO likes (user_id, post_id) VALUES ($myId, $postId);`
@@ -510,7 +538,7 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   - `404 Not Found`: Không tìm thấy bài viết.
   - `409 Conflict`: Đã like bài viết này trước đó.
 
-#### 21. Bỏ thả tim bài viết (`DELETE /api/posts/:id/like`) - Phụ trách: Nguyễn Trung Nguyên
+#### 22. Bỏ thả tim bài viết (`DELETE /api/posts/:id/like`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Thực thi DBMS:**
   - *PostgreSQL:* `DELETE FROM likes WHERE user_id = $myId AND post_id = $postId;`
@@ -526,27 +554,13 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   ```
 - **Error Responses:** `404 Not Found` (Chưa like bài viết này).
 
-#### 22. Danh sách người đã thả tim (`GET /api/posts/:id/likes`) - Phụ trách: Nguyễn Trung Nguyên
+#### 23. Danh sách người đã thả tim (`GET /api/posts/:id/likes`)
 - **Query Params:** `pageIndex=1&pageSize=10`
 - **Response Success (200 OK):** Trả về danh sách thông tin người dùng đã thả tim bài viết.
 
-#### 23. Xóa bình luận (`DELETE /api/comments/:id`) - Phụ trách: Vũ Minh Châu
-- **Header:** `Authorization: Bearer <accessToken>`
-- **Quyền hạn:** Chủ bình luận, chủ bài viết, hoặc tài khoản `admin`.
-- **Response Success (200 OK):**
-  ```json
-  {
-    "statusCode": 200,
-    "message": "Đã xóa bình luận thành công",
-    "content": { "success": true, "message": "Đã xóa bình luận thành công" },
-    "dateTime": "2026-11-01T16:00:00.000Z"
-  }
-  ```
-- **Error Responses:** `403 Forbidden`, `404 Not Found`.
-
 ---
 
-### 4.5. FEED MODULE (Phụ trách: Nguyễn Trung Nguyên)
+### 3.5. FEED MODULE
 
 #### 24. Bảng tin cá nhân Home Feed (`GET /api/feed`)
 - **Header:** `Authorization: Bearer <accessToken>`
@@ -600,7 +614,7 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   }
   ```
 
-#### 27. Gợi ý bạn bè qua đồ thị bạn chung (`GET /api/users/suggestions`)
+#### 27. Gợi ý bạn bè trên Feed qua Neo4j (`GET /api/feed/suggestions`)
 - **Header:** `Authorization: Bearer <accessToken>`
 - **Query Params:** `limit=5`
 - **Thực thi DBMS (100% Neo4j Bolt Cypher Friend-of-Friends):**
@@ -631,7 +645,7 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
 
 ---
 
-### 4.6. ADMIN MODULE (Phụ trách: Nguyễn Tuấn Anh)
+### 3.6. ADMIN MODULE
 
 #### 28. Quản lý danh sách tài khoản toàn hệ thống (`GET /api/admin/users`)
 - **Quyền hạn:** `@Roles('admin')`
@@ -693,7 +707,7 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
 
 ---
 
-## 5. MA TRẬN ÁNH XẠ 8 LOẠI TRUY VẤN SQL BẮT BUỘC ĐỀ TÀI
+## 4. MA TRẬN ÁNH XẠ 8 LOẠI TRUY VẤN SQL BẮT BUỘC ĐỀ TÀI
 
 | STT | Loại truy vấn bắt buộc | API Endpoint minh họa thực tế | Câu lệnh & Tương tác CSDL |
 | :---: | :--- | :--- | :--- |

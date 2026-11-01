@@ -13,8 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam } from '@nestjs/swagger';
 import { UserService } from './user.service.js';
-import { UpdateProfileDto } from './dto/update-profile.dto.js';
-import { UserProfileDto } from './dto/user-profile.dto.js';
+import { UpdateUserDto } from './dto/update-user.dto.js';
 import { PaginationDto } from '../common/dto/pagination.dto.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { ResponseMessage } from '../common/decorators/response-message.decorator.js';
@@ -27,7 +26,7 @@ export class UserController {
 
   @Get('suggestions')
   @ApiBearerAuth()
-  @ApiOperation({ summary: '[Đoàn Việt Đức & Nguyễn Trung Nguyên] Gợi ý bạn bè Friend-of-Friends (Neo4j Graph)' })
+  @ApiOperation({ summary: '[Đoàn Việt Đức] Gợi ý bạn bè Friend-of-Friends (Neo4j Graph)' })
   @ApiResponse({ status: 200, description: 'Lấy gợi ý kết bạn thành công' })
   @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   @ResponseMessage('Lấy danh sách gợi ý kết bạn thành công')
@@ -42,7 +41,7 @@ export class UserController {
   @Get(':id')
   @ApiOperation({ summary: '[Nguyễn Tuấn Anh] Lấy hồ sơ công khai của người dùng' })
   @ApiParam({ name: 'id', description: 'ID người dùng', type: Number })
-  @ApiResponse({ status: 200, description: 'Lấy hồ sơ thành công', type: UserProfileDto })
+  @ApiResponse({ status: 200, description: 'Lấy hồ sơ thành công' })
   @ApiResponse({ status: 404, description: 'Không tìm thấy người dùng' })
   @ResponseMessage('Lấy thông tin hồ sơ người dùng thành công')
   async getProfile(
@@ -60,9 +59,35 @@ export class UserController {
   @ResponseMessage('Cập nhật hồ sơ thành công')
   async updateProfile(
     @CurrentUser('userId') userId: number,
-    @Body() dto: UpdateProfileDto,
+    @Body() dto: UpdateUserDto,
   ) {
     return this.userService.updateProfile(userId, dto);
+  }
+
+  @Public()
+  @Get(':id/followers')
+  @ApiOperation({ summary: '[Nguyễn Tuấn Anh] Lấy danh sách người theo dõi (Followers)' })
+  @ApiParam({ name: 'id', description: 'ID người dùng', type: Number })
+  @ApiResponse({ status: 200, description: 'Lấy danh sách followers thành công' })
+  @ResponseMessage('Lấy danh sách người theo dõi thành công')
+  async getFollowers(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: PaginationDto,
+  ) {
+    return this.userService.getFollowers(id, query);
+  }
+
+  @Public()
+  @Get(':id/following')
+  @ApiOperation({ summary: '[Nguyễn Tuấn Anh] Lấy danh sách đang theo dõi (Following)' })
+  @ApiParam({ name: 'id', description: 'ID người dùng', type: Number })
+  @ApiResponse({ status: 200, description: 'Lấy danh sách following thành công' })
+  @ResponseMessage('Lấy danh sách đang theo dõi thành công')
+  async getFollowing(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: PaginationDto,
+  ) {
+    return this.userService.getFollowing(id, query);
   }
 
   @Post(':id/follow')
@@ -95,31 +120,5 @@ export class UserController {
     @Param('id', ParseIntPipe) followeeId: number,
   ) {
     return this.userService.unfollowUser(followerId, followeeId);
-  }
-
-  @Public()
-  @Get(':id/followers')
-  @ApiOperation({ summary: '[Đoàn Việt Đức] Lấy danh sách người theo dõi (Followers)' })
-  @ApiParam({ name: 'id', description: 'ID người dùng', type: Number })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách followers thành công' })
-  @ResponseMessage('Lấy danh sách người theo dõi thành công')
-  async getFollowers(
-    @Param('id', ParseIntPipe) id: number,
-    @Query() query: PaginationDto,
-  ) {
-    return this.userService.getFollowers(id, query);
-  }
-
-  @Public()
-  @Get(':id/following')
-  @ApiOperation({ summary: '[Đoàn Việt Đức] Lấy danh sách đang theo dõi (Following)' })
-  @ApiParam({ name: 'id', description: 'ID người dùng', type: Number })
-  @ApiResponse({ status: 200, description: 'Lấy danh sách following thành công' })
-  @ResponseMessage('Lấy danh sách đang theo dõi thành công')
-  async getFollowing(
-    @Param('id', ParseIntPipe) id: number,
-    @Query() query: PaginationDto,
-  ) {
-    return this.userService.getFollowing(id, query);
   }
 }

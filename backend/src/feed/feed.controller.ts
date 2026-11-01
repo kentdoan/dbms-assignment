@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { FeedService } from './feed.service.js';
-import { TrendingHashtagDto, UserSuggestionDto } from './dto/trending-hashtag.dto.js';
 import { PaginationDto } from '../common/dto/pagination.dto.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 import { ResponseMessage } from '../common/decorators/response-message.decorator.js';
@@ -20,7 +19,7 @@ export class FeedController {
 
   @Get('feed')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Lấy dòng thời gian cá nhân (Bài viết từ người đang theo dõi)' })
+  @ApiOperation({ summary: '[Nguyễn Trung Nguyên] Lấy dòng thời gian cá nhân (Home Feed - JOIN)' })
   @ApiResponse({ status: 200, description: 'Lấy dòng thời gian thành công' })
   @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   @ResponseMessage('Lấy dòng thời gian cá nhân thành công')
@@ -33,7 +32,7 @@ export class FeedController {
 
   @Public()
   @Get('feed/explore')
-  @ApiOperation({ summary: 'Khám phá bài viết thịnh hành (Xếp theo lượt like/tương tác)' })
+  @ApiOperation({ summary: '[Nguyễn Trung Nguyên] Khám phá bài viết thịnh hành (Explore Feed - Subquery)' })
   @ApiResponse({ status: 200, description: 'Lấy khám phá thành công' })
   @ResponseMessage('Lấy danh sách bài viết khám phá thành công')
   async getExploreFeed(
@@ -45,9 +44,9 @@ export class FeedController {
 
   @Public()
   @Get('hashtags/trending')
-  @ApiOperation({ summary: 'Top hashtag thịnh hành nhất (PostgreSQL Aggregation GROUP BY)' })
+  @ApiOperation({ summary: '[Nguyễn Trung Nguyên] Top hashtag thịnh hành (Aggregation GROUP BY)' })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
-  @ApiResponse({ status: 200, description: 'Lấy top hashtags thành công', type: [TrendingHashtagDto] })
+  @ApiResponse({ status: 200, description: 'Lấy top hashtags thành công' })
   @ResponseMessage('Lấy danh sách hashtag thịnh hành thành công')
   async getTrendingHashtags(
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
@@ -57,9 +56,9 @@ export class FeedController {
 
   @Get('feed/suggestions')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Gợi ý kết bạn Friend-of-Friends qua đồ thị Neo4j' })
+  @ApiOperation({ summary: '[Nguyễn Trung Nguyên] Gợi ý bạn bè Friend-of-Friends qua đồ thị Neo4j' })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 5 })
-  @ApiResponse({ status: 200, description: 'Lấy gợi ý kết bạn thành công', type: [UserSuggestionDto] })
+  @ApiResponse({ status: 200, description: 'Lấy gợi ý kết bạn thành công' })
   @ApiResponse({ status: 401, description: 'Chưa đăng nhập' })
   @ResponseMessage('Lấy danh sách gợi ý kết bạn thành công')
   async getSuggestions(

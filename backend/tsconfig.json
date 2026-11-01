@@ -11,10 +11,8 @@
     "experimentalDecorators": true,
     "allowSyntheticDefaultImports": true,
     "target": "ES2023",
-    "sourceMap": true,
     "outDir": "./dist",
-    "ignoreDeprecations": "6.0",
-    "baseUrl": "./",
+    "strictPropertyInitialization": false,
     "incremental": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
