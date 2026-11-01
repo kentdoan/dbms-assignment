@@ -11,60 +11,61 @@ Kiến trúc tổng thể của hệ thống bao gồm ba tầng chính như min
 
 \begin{figure}[H]
     \centering
-    \resizebox{0.96\textwidth}{!}{%
+    \resizebox{0.91\textwidth}{!}{%
     \begin{tikzpicture}[
         >=stealth,
         comp/.style={
-            rectangle, draw=blue!50!black, rounded corners=8pt, line width=1pt, fill=blue!2,
-            inner sep=9pt, align=center, font=\small\sffamily
+            rectangle, draw=blue!50!black, rounded corners=7pt, line width=1pt, fill=blue!2,
+            inner sep=7pt, align=center, font=\small\sffamily
         },
         pgcomp/.style={
-            rectangle, draw=blue!75!black, rounded corners=8pt, line width=1.1pt, fill=blue!5,
-            inner sep=9pt, align=center, font=\small\sffamily
+            rectangle, draw=blue!75!black, rounded corners=7pt, line width=1.1pt, fill=blue!5,
+            inner sep=7pt, align=center, font=\small\sffamily
         },
         neo4jcomp/.style={
-            rectangle, draw=teal!80!black, rounded corners=8pt, line width=1.1pt, fill=teal!5,
-            inner sep=9pt, align=center, font=\small\sffamily
+            rectangle, draw=teal!80!black, rounded corners=7pt, line width=1.1pt, fill=teal!5,
+            inner sep=7pt, align=center, font=\small\sffamily
         },
         conn/.style={
-            <->, line width=1.6pt, draw=blue!75!black
+            <->, >=stealth, line width=1.6pt, draw=blue!75!black
         },
         conngraph/.style={
-            <->, line width=1.6pt, draw=teal!85!black
+            <->, >=stealth, line width=1.6pt, draw=teal!85!black
         },
         arrlabel/.style={
-            font=\small\sffamily, fill=white, inner sep=3.5pt, rounded corners=3pt, align=center, draw=gray!40, line width=0.6pt
+            font=\small\sffamily, fill=white, inner sep=3pt, rounded corners=3pt, align=center, draw=gray!40, line width=0.6pt
         }
     ]
 
         % 1. TẦNG GIAO DIỆN (CLIENT TIER)
-        \node[comp, minimum width=13.6cm, fill=white] (client) {
-            {\normalsize\textbf{\textsf{Tầng Giao diện (Presentation Tier) --- React SPA}}}\\[0.25em]
+        \node[comp, minimum width=14.2cm, fill=white] (client) {
+            {\normalsize\textbf{\textsf{Tầng Giao diện (Presentation Tier) --- React SPA}}}\\[0.2em]
             \footnotesize Trình duyệt Web $\cdot$ Hiển thị giao diện người dùng $\cdot$ Giao tiếp bất đồng bộ qua HTTP REST API
         };
 
         % 2. TẦNG ỨNG DỤNG (APPLICATION TIER)
-        \node[comp, minimum width=13.6cm, below=1.25cm of client, fill=white] (backend) {
-            {\normalsize\textbf{\textsf{Tầng Ứng dụng (Application Tier) --- NestJS / Node.js Backend}}}\\[0.4em]
+        \node[comp, minimum width=14.2cm, below=1.25cm of client, fill=white] (backend) {
+            {\normalsize\textbf{\textsf{Tầng Ứng dụng (Application Tier) --- NestJS / Node.js Backend}}}\\[0.35em]
             \footnotesize
-            \begin{tabular}{c@{\hspace{0.9cm}}c@{\hspace{0.9cm}}c}
-                \textbf{Auth \& User Module} & \textbf{Post \& Feed Module} & \textbf{Social Graph Service} \\
-                Xác thực JWT / Phân quyền & CRUD bài viết, tương tác thích, bình luận & Gợi ý bạn bè qua Neo4j Driver
+            \begin{tabular}{c@{\hspace{0.8cm}}c@{\hspace{0.8cm}}c}
+                \textbf{Auth Module} & \textbf{User Module} & \textbf{Post Module} \\
+                \scriptsize Xác thực JWT, phân quyền tài khoản & \scriptsize Thông tin cá nhân, hồ sơ & \scriptsize Bài viết, bình luận, hashtag \\[0.3em]
+                \textbf{Interaction Module} & \textbf{Feed Module} & \textbf{Admin Module} \\
+                \scriptsize Bấm nút Thích, theo dõi, Concurrency & \scriptsize Bảng tin, Trending, Gợi ý Neo4j & \scriptsize Quản trị vi phạm, Báo cáo thống kê
             \end{tabular}
         };
 
         % 3. TẦNG CƠ SỞ DỮ LIỆU (DATABASE TIER)
-        \node[pgcomp, minimum width=6.5cm, minimum height=2.5cm, below left=1.35cm and 0.3cm of backend.south] (postgres) {
+        \node[pgcomp, minimum width=6.8cm, minimum height=2.0cm, below left=1.25cm and 0.3cm of backend.south] (postgres) {
             {\normalsize\textbf{\textsf{PostgreSQL 17}}}\\[0.15em]
             \scriptsize
             \begin{tabular}{l}
                 $\bullet$ ORM: \textbf{Prisma} (\texttt{@prisma/client})\\
-                $\bullet$ Quản lý: Accounts, Users, Posts, Comments\\
-                $\bullet$ Likes, Hashtags, Follows (Quan hệ M:N)\\
+                $\bullet$ Quản lý các bảng dữ liệu trong hệ thống\\
             \end{tabular}
         };
 
-        \node[neo4jcomp, minimum width=6.5cm, minimum height=2.5cm, below right=1.35cm and 0.3cm of backend.south] (neo4j) {
+        \node[neo4jcomp, minimum width=6.8cm, minimum height=2.0cm, below right=1.25cm and 0.3cm of backend.south] (neo4j) {
             {\normalsize\textbf{\textsf{Neo4j 5.26}}}\\[0.15em]
             \scriptsize
             \begin{tabular}{l}
@@ -74,39 +75,44 @@ Kiến trúc tổng thể của hệ thống bao gồm ba tầng chính như min
             \end{tabular}
         };
 
-        % MŨI TÊN KẾT NỐI
+        % MŨI TÊN KẾT NỐI (Đặt nhãn sang bên ngoài để không che mũi tên và không bị đè nhau)
         % Client <-> Backend
-        \draw[conn] (client.south) -- (backend.north)
-            node[midway, arrlabel] {\textbf{HTTP REST API}\\(JSON, JWT Bearer)};
+        \draw[conn] (client.south) -- (backend.north);
+        \node[arrlabel, anchor=west] at ($(client.south)!0.5!(backend.north) + (0.45cm, 0)$) {
+            \textbf{HTTP REST API} $\cdot$ JSON, JWT Bearer
+        };
 
-        % Backend <-> PostgreSQL
-        \draw[conn] (backend.south -| postgres.north) -- (postgres.north)
-            node[midway, arrlabel] {\textbf{Prisma ORM} (SQL Queries)\\Port 5432};
+        % Backend <-> PostgreSQL (nhãn nằm bên trái mũi tên)
+        \draw[conn] (backend.south -| postgres.north) -- (postgres.north);
+        \node[arrlabel, anchor=east] at ($(backend.south -| postgres.north)!0.5!(postgres.north) - (0.4cm, 0)$) {
+            \textbf{Prisma ORM} (Port 5432)\\SQL Queries
+        };
 
-        % Backend <-> Neo4j
-        \draw[conngraph] (backend.south -| neo4j.north) -- (neo4j.north)
-            node[midway, arrlabel] {\textbf{\texttt{neo4j-driver}} (Cypher Queries)\\Port 7687};
+        % Backend <-> Neo4j (nhãn nằm bên phải mũi tên)
+        \draw[conngraph] (backend.south -| neo4j.north) -- (neo4j.north);
+        \node[arrlabel, anchor=west] at ($(backend.south -| neo4j.north)!0.5!(neo4j.north) + (0.4cm, 0)$) {
+            \textbf{\texttt{neo4j-driver}} (Port 7687)\\Cypher Queries
+        };
 
     \end{tikzpicture}%
     }
-    \vspace{-0.2cm}
+    \vspace{-0.3cm}
     \caption{Sơ đồ Kiến trúc Hệ thống instaBK (3-Tier Polyglot Persistence)}
     \label{fig:system_architecture}
-    \vspace{-0.2cm}
+    \vspace{-0.25cm}
 \end{figure}
 
-\textbf{1. Tầng Giao diện (Presentation Tier):}
-\begin{itemize}[label=\textbullet, noitemsep, topsep=1pt]
-    \item Xây dựng bằng thư viện \textbf{React SPA} chạy trên trình duyệt; hiển thị bảng tin News Feed, trang cá nhân, tìm kiếm hashtag và xử lý tương tác bất đồng bộ qua HTTP REST API (JSON).
+\small
+\textbf{1. Tầng Giao diện (Presentation Tier):} Xây dựng bằng \textbf{React SPA} trên trình duyệt, hiển thị bảng tin News Feed, trang cá nhân, tìm kiếm hashtag và giao tiếp bất đồng bộ qua HTTP REST API (JSON).
+
+\textbf{2. Tầng Ứng dụng (Application Tier):} Máy chủ trung gian trên \textbf{NestJS (Node.js)}, tổ chức gồm 6 module nghiệp vụ và 2 module hạ tầng dùng chung:
+\begin{itemize}[label=\textbullet, noitemsep, topsep=1pt, parsep=0pt, partopsep=0pt]
+    \item \textbf{Auth Module:} Xử lý đăng ký, đăng nhập, cấp JWT Bearer Token, phân quyền và kiểm tra trạng thái khóa tài khoản (UC01).
+    \item \textbf{User Module:} Quản lý thông tin hồ sơ cá nhân, ảnh đại diện, tiểu sử và hiển thị chỉ số theo dõi (UC02).
+    \item \textbf{Post Module:} Quản lý đăng bài viết hình ảnh, chỉnh sửa, xóa bài viết kèm xóa liên hoàn (Cascade), bình luận và gắn hashtag (UC03, UC04, UC06, UC13).
+    \item \textbf{Interaction Module:} Bấm nút Thích, theo dõi, kiểm soát giao dịch đồng thời và đồng bộ quan hệ theo dõi sang Neo4j (UC05, UC07).
+    \item \textbf{Feed Module:} Tổng hợp bảng tin cá nhân hóa, khám phá bài viết thịnh hành và tích hợp truy vấn đồ thị Cypher gợi ý bạn bè trên Neo4j (UC08, UC09, UC10).
+    \item \textbf{Admin Module:} Quản trị viên khóa/mở tài khoản, gỡ bài viết vi phạm và thực thi các câu truy vấn hàm tổng hợp phục vụ báo cáo thống kê (UC11, UC12).
 \end{itemize}
 
-\textbf{2. Tầng Ứng dụng (Application Tier):}
-\begin{itemize}[label=\textbullet, noitemsep, topsep=1pt]
-    \item Máy chủ trung gian xây dựng trên \textbf{Node.js / NestJS}, chịu trách nhiệm xác thực JWT, kiểm tra tính hợp lệ dữ liệu và điều phối truy vấn tới đúng cơ sở dữ liệu.
-\end{itemize}
-
-\textbf{3. Tầng Cơ sở Dữ liệu (Database Tier - Polyglot Persistence):}
-\begin{itemize}[label=\textbullet, noitemsep, topsep=1pt]
-    \item \textbf{PostgreSQL 17:} Lưu trữ toàn bộ thực thể quan hệ, tương tác an toàn qua \textbf{Prisma ORM} (\texttt{@prisma/client}).
-    \item \textbf{Neo4j 5.26:} Quản lý mạng liên kết \texttt{User} và quan hệ \texttt{FOLLOWS}, kết nối trực tiếp qua \textbf{\texttt{neo4j-driver}} để tối ưu thuật toán gợi ý bạn bè (UC09).
-\end{itemize}
+\textbf{3. Tầng Cơ sở Dữ liệu (Database Tier - Polyglot Persistence):} Bao gồm \textbf{PostgreSQL 17} lưu trữ toàn bộ dữ liệu quan hệ (tương tác qua \textbf{Prisma ORM}) và \textbf{Neo4j 5.26} quản lý mạng liên kết người dùng phục vụ gợi ý bạn bè (UC09, kết nối qua \textbf{\texttt{neo4j-driver}}).

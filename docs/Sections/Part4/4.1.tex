@@ -1,1 +1,235 @@
 \subsection{Các câu lệnh DDL - PostgreSQL}
+
+Lược đồ cơ sở dữ liệu được hiện thực bằng các câu lệnh DDL của
+PostgreSQL. Mỗi bảng sử dụng cột \texttt{SERIAL} làm khóa chính tự
+động tăng khi cần, đồng thời áp dụng các ràng buộc \texttt{NOT NULL},
+\texttt{UNIQUE} và \texttt{CHECK} để bảo đảm tính toàn vẹn dữ liệu.
+Các giá trị của vai trò và trạng thái được giới hạn bằng kiểu dữ liệu
+enum của PostgreSQL. Các khóa ngoại được bổ sung sau khi tạo bảng bằng câu lệnh
+\texttt{ALTER TABLE}, với tùy chọn \texttt{ON DELETE CASCADE} để
+tự động xóa các bản ghi phụ thuộc.
+
+\subsubsection{Định nghĩa các kiểu enum}
+
+\begin{tcolorbox}[title=\textbf{Các kiểu enum của PostgreSQL}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+CREATE TYPE role_type AS ENUM ('user', 'admin');
+CREATE TYPE status_type AS ENUM ('active', 'banned');
+\end{lstlisting}
+\end{tcolorbox}
+
+Kiểu \texttt{role\_type} chỉ cho phép tài khoản có vai trò
+\texttt{user} hoặc \texttt{admin}. Kiểu \texttt{status\_type} được dùng
+cho tài khoản và bài đăng, chỉ chấp nhận trạng thái \texttt{active}
+hoặc \texttt{banned}; nhờ đó các giá trị không hợp lệ bị PostgreSQL
+từ chối ngay tại tầng cơ sở dữ liệu.
+
+\subsubsection{Bảng users}
+
+\begin{tcolorbox}[title=\textbf{Định nghĩa bảng users}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+CREATE TABLE users (
+    id          SERIAL       PRIMARY KEY,
+    username    VARCHAR(50)  NOT NULL UNIQUE,
+    full_name   VARCHAR(100),
+    avatar_url  TEXT,
+    bio         TEXT
+);
+\end{lstlisting}
+\end{tcolorbox}
+
+Bảng \texttt{users} lưu thông tin công khai của người dùng trong mạng
+xã hội. Cột \texttt{id} là khóa chính; \texttt{username} vừa bắt buộc
+vừa duy nhất để định danh người dùng, trong khi các thuộc tính còn lại
+lưu họ tên, ảnh đại diện và tiểu sử.
+
+\subsubsection{Bảng accounts}
+
+\begin{tcolorbox}[title=\textbf{Định nghĩa bảng accounts}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+CREATE TABLE accounts (
+    id             SERIAL       PRIMARY KEY,
+    email          VARCHAR(255) NOT NULL UNIQUE,
+    password_hash  VARCHAR(255) NOT NULL,
+    role           role_type    NOT NULL DEFAULT 'user',
+    status         status_type  NOT NULL DEFAULT 'active',
+    created_at     TIMESTAMPTZ  DEFAULT NOW(),
+    user_id        INT          NOT NULL UNIQUE
+);
+\end{lstlisting}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=\textbf{Khóa ngoại của accounts}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+ALTER TABLE accounts
+    ADD CONSTRAINT fk_accounts_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+\end{lstlisting}
+\end{tcolorbox}
+
+Bảng \texttt{accounts} quản lý thông tin xác thực và trạng thái tài
+khoản. Email là duy nhất, mật khẩu chỉ được lưu dưới dạng giá trị băm,
+còn \texttt{user\_id} là duy nhất và bắt buộc nhằm thể hiện quan hệ
+1--1 giữa một tài khoản đăng nhập và một người dùng.
+
+\subsubsection{Bảng posts}
+
+\begin{tcolorbox}[title=\textbf{Định nghĩa bảng posts}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+CREATE TABLE posts (
+    id          SERIAL       PRIMARY KEY,
+    caption     TEXT,
+    image_url   TEXT,
+    status      status_type  NOT NULL DEFAULT 'active',
+    created_at  TIMESTAMPTZ  DEFAULT NOW(),
+    user_id     INT          NOT NULL
+);
+\end{lstlisting}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=\textbf{Khóa ngoại của posts}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+ALTER TABLE posts
+    ADD CONSTRAINT fk_posts_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+\end{lstlisting}
+\end{tcolorbox}
+
+Bảng \texttt{posts} lưu các bài đăng do người dùng tạo. Mỗi bài đăng
+có thể chứa nội dung mô tả và đường dẫn hình ảnh, có trạng thái cùng
+thời điểm tạo mặc định; \texttt{user\_id} xác định người dùng đã đăng
+bài và được liên kết với bảng \texttt{users}.
+
+\subsubsection{Bảng comments}
+
+\begin{tcolorbox}[title=\textbf{Định nghĩa bảng comments}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+CREATE TABLE comments (
+    id          SERIAL       PRIMARY KEY,
+    content     TEXT         NOT NULL,
+    created_at  TIMESTAMPTZ  DEFAULT NOW(),
+    post_id     INT          NOT NULL,
+    user_id     INT          NOT NULL
+);
+\end{lstlisting}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=\textbf{Khóa ngoại của comments}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+ALTER TABLE comments
+    ADD CONSTRAINT fk_comments_post
+    FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE;
+
+ALTER TABLE comments
+    ADD CONSTRAINT fk_comments_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+\end{lstlisting}
+\end{tcolorbox}
+
+Bảng \texttt{comments} lưu các bình luận trên bài đăng. Nội dung bình
+luận, bài đăng được bình luận và người viết bình luận đều bắt buộc;
+\texttt{post\_id} và \texttt{user\_id} lần lượt liên kết bình luận với
+\texttt{posts} và \texttt{users}.
+
+\subsubsection{Bảng hashtags}
+
+\begin{tcolorbox}[title=\textbf{Định nghĩa bảng hashtags}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+CREATE TABLE hashtags (
+    id        SERIAL        PRIMARY KEY,
+    tag_name  VARCHAR(100)  NOT NULL UNIQUE
+);
+\end{lstlisting}
+\end{tcolorbox}
+
+Bảng \texttt{hashtags} lưu danh sách các hashtag được sử dụng trong
+hệ thống. Tên hashtag là bắt buộc và duy nhất, tránh việc tạo nhiều
+bản ghi đại diện cho cùng một hashtag.
+
+\subsubsection{Bảng tagged\_with}
+
+\begin{tcolorbox}[title=\textbf{Định nghĩa bảng tagged\_with}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+CREATE TABLE tagged_with (
+    post_id     INT  NOT NULL,
+    hashtag_id  INT  NOT NULL,
+    PRIMARY KEY (post_id, hashtag_id)
+);
+\end{lstlisting}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=\textbf{Khóa ngoại của tagged\_with}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+ALTER TABLE tagged_with
+    ADD CONSTRAINT fk_tagged_with_post
+    FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE;
+
+ALTER TABLE tagged_with
+    ADD CONSTRAINT fk_tagged_with_hashtag
+    FOREIGN KEY (hashtag_id) REFERENCES hashtags(id) ON DELETE CASCADE;
+\end{lstlisting}
+\end{tcolorbox}
+
+Bảng \texttt{tagged\_with} là bảng trung gian hiện thực quan hệ N--M
+giữa bài đăng và hashtag. Khóa chính ghép \texttt{(post\_id,
+hashtag\_id)} bảo đảm một hashtag không bị gắn lặp lại vào cùng một
+bài đăng.
+
+\subsubsection{Bảng likes}
+
+\begin{tcolorbox}[title=\textbf{Định nghĩa bảng likes}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+CREATE TABLE likes (
+    user_id  INT  NOT NULL,
+    post_id  INT  NOT NULL,
+    PRIMARY KEY (user_id, post_id)
+);
+\end{lstlisting}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=\textbf{Khóa ngoại của likes}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+ALTER TABLE likes
+    ADD CONSTRAINT fk_likes_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+
+ALTER TABLE likes
+    ADD CONSTRAINT fk_likes_post
+    FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE;
+\end{lstlisting}
+\end{tcolorbox}
+
+Bảng \texttt{likes} lưu lượt thích của người dùng đối với bài đăng.
+Đây cũng là một bảng trung gian cho quan hệ N--M; khóa chính ghép
+ngăn một người dùng thích cùng một bài đăng nhiều lần.
+
+\subsubsection{Bảng follows}
+
+\begin{tcolorbox}[title=\textbf{Định nghĩa bảng follows}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+CREATE TABLE follows (
+    follower_id  INT  NOT NULL,
+    followee_id  INT  NOT NULL,
+    PRIMARY KEY (follower_id, followee_id),
+    CONSTRAINT chk_follows_not_self CHECK (follower_id <> followee_id)
+);
+\end{lstlisting}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=\textbf{Khóa ngoại của follows}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+ALTER TABLE follows
+    ADD CONSTRAINT fk_follows_follower
+    FOREIGN KEY (follower_id) REFERENCES users(id) ON DELETE CASCADE;
+
+ALTER TABLE follows
+    ADD CONSTRAINT fk_follows_followee
+    FOREIGN KEY (followee_id) REFERENCES users(id) ON DELETE CASCADE;
+\end{lstlisting}
+\end{tcolorbox}
+
+Bảng \texttt{follows} biểu diễn quan hệ theo dõi có hướng giữa hai
+người dùng. Khóa chính ghép tránh bản ghi trùng lặp, còn ràng buộc
+\texttt{chk\_follows\_not\_self} ngăn người dùng tự theo dõi chính
+mình. Hai cột \texttt{follower\_id} và \texttt{followee\_id} đều
+tham chiếu đến bảng \texttt{users}.

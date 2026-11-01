@@ -1,0 +1,113 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model users {
+  id         Int        @id @default(autoincrement())
+  username   String     @unique @db.VarChar(50)
+  full_name  String?    @db.VarChar(100)
+  avatar_url String?
+  bio        String?
+  account    accounts?
+  comments   comments[]
+  followers  follows[]  @relation("followee_relation")
+  following  follows[]  @relation("follower_relation")
+  likes      likes[]
+  posts      posts[]
+
+  @@map("users")
+}
+
+model accounts {
+  id            Int         @id @default(autoincrement())
+  email         String      @unique @db.VarChar(255)
+  password_hash String      @db.VarChar(255)
+  role          role_type   @default(user)
+  status        status_type @default(active)
+  created_at    DateTime?   @default(now()) @db.Timestamptz(6)
+  user_id       Int         @unique
+  user          users       @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_accounts_user")
+
+  @@map("accounts")
+}
+
+model posts {
+  id          Int           @id @default(autoincrement())
+  caption     String?
+  image_url   String?
+  status      status_type   @default(active)
+  created_at  DateTime?     @default(now()) @db.Timestamptz(6)
+  user_id     Int
+  comments    comments[]
+  likes       likes[]
+  user        users         @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_posts_user")
+  tagged_with tagged_with[]
+
+  @@map("posts")
+}
+
+model comments {
+  id         Int       @id @default(autoincrement())
+  content    String
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  post_id    Int
+  user_id    Int
+  post       posts     @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comments_post")
+  user       users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_comments_user")
+
+  @@map("comments")
+}
+
+model hashtags {
+  id          Int           @id @default(autoincrement())
+  tag_name    String        @unique @db.VarChar(100)
+  tagged_with tagged_with[]
+
+  @@map("hashtags")
+}
+
+model tagged_with {
+  post_id    Int
+  hashtag_id Int
+  hashtag    hashtags @relation(fields: [hashtag_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_tagged_with_hashtag")
+  post       posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_tagged_with_post")
+
+  @@id([post_id, hashtag_id])
+  @@map("tagged_with")
+}
+
+model likes {
+  user_id Int
+  post_id Int
+  post    posts @relation(fields: [post_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_likes_post")
+  user    users @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_likes_user")
+
+  @@id([user_id, post_id])
+  @@map("likes")
+}
+
+model follows {
+  follower_id Int
+  followee_id Int
+  followee    users @relation("followee_relation", fields: [followee_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_follows_followee")
+  follower    users @relation("follower_relation", fields: [follower_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_follows_follower")
+
+  @@id([follower_id, followee_id])
+  @@map("follows")
+}
+
+enum role_type {
+  user
+  admin
+}
+
+enum status_type {
+  active
+  banned
+}
