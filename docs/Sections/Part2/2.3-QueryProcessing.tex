@@ -4,16 +4,57 @@
 % ============================================================
 
 \subsection{Chuyên đề 3: Xử lý \& Tối ưu hóa Truy vấn (Query Processing)}
-\noindent\textbf{Thành viên phụ trách:} \textit{Thành viên 3 - [Họ và Tên]}
+\noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Trung Nguyên}
 
-\subsubsection{Bộ Xử lý \& Tối ưu hóa Truy vấn trong PostgreSQL}
-% [Thành viên 3 biên soạn nội dung]
+\subsubsection{Khái quát về xử lý truy vấn}
+Xử lý truy vấn là quá trình chuyển một truy vấn khai báo ở mức cao, chẳng hạn SQL hoặc Cypher, thành các thao tác cụ thể để lấy hoặc cập nhật dữ liệu. Người dùng mô tả \textit{kết quả mong muốn}; DBMS chịu trách nhiệm phân tích câu lệnh, chọn cách thực thi và điều phối các thao tác đọc dữ liệu. Vì có thể có nhiều chiến lược cho cùng một kết quả, chất lượng của kế hoạch thực thi ảnh hưởng trực tiếp đến thời gian và tài nguyên cần dùng \cite{silberschatz2019}.
 
-\subsubsection{Xử lý Truy vấn \& Duyệt Đồ thị trong Neo4j (Cypher Engine)}
-% [Thành viên 3 biên soạn nội dung]
+Một quy trình xử lý điển hình gồm ba giai đoạn:
+\begin{enumerate}
+    \item \textbf{Phân tích và kiểm tra:} kiểm tra cú pháp, tên bảng hoặc nhãn, thuộc tính, kiểu dữ liệu và quyền truy cập; sau đó tạo biểu diễn nội bộ cho truy vấn.
+    \item \textbf{Tối ưu hóa:} biến đổi biểu diễn nội bộ theo các quy tắc bảo toàn kết quả và đánh giá những kế hoạch thực thi khả thi. Bộ tối ưu thường dựa trên thống kê dữ liệu để ước lượng số dòng trung gian và chi phí của từng phương án.
+    \item \textbf{Thực thi:} bộ thực thi chạy kế hoạch đã chọn, kết hợp các thao tác đọc, lọc, nối hoặc duyệt quan hệ, rồi trả kết quả.
+\end{enumerate}
 
-\subsubsection{Cơ chế Phân tích Truy vấn: EXPLAIN ANALYZE vs. PROFILE}
-% [Thành viên 3 biên soạn nội dung]
+Ở mức logic, các phép chọn (lọc) và chiếu (chỉ lấy các thuộc tính cần thiết) thường được đẩy xuống gần nguồn dữ liệu để giảm số dòng và lượng dữ liệu trung gian. Thứ tự kết hợp các quan hệ cũng quan trọng: nếu lọc một quan hệ sớm làm giảm đáng kể số dòng, thực hiện phép lọc trước khi nối có thể giảm khối lượng xử lý. Ở mức vật lý, DBMS chọn cách truy cập dữ liệu và thuật toán thực hiện từng phép toán; quyết định phụ thuộc vào dữ liệu, thống kê, chỉ mục và tài nguyên hiện có \cite{silberschatz2019}.
 
-\subsubsection{So sánh và Đánh giá (PostgreSQL vs. Neo4j)}
-% [Thành viên 3 biên soạn nội dung]
+\subsubsection{Bộ xử lý và tối ưu hóa truy vấn trong PostgreSQL}
+PostgreSQL xử lý câu lệnh SQL qua các bước phân tích cú pháp và ngữ nghĩa, viết lại truy vấn, lập kế hoạch, rồi thực thi. Bộ lập kế hoạch (planner/optimizer) xem xét các phương án cho những thao tác như quét bảng, truy cập qua chỉ mục, sắp xếp và nối quan hệ; nó sử dụng thống kê của bảng và cột để ước lượng số dòng sẽ đi qua mỗi bước. Từ các ước lượng này, bộ tối ưu chọn kế hoạch có chi phí ước tính thấp nhất trong số các phương án được xét. Chi phí trong kế hoạch là đại lượng nội bộ để so sánh phương án, không phải thời gian thực tính bằng giây \cite{postgres_doc}.
+
+Với phép nối, PostgreSQL có thể chọn các thuật toán như nested loop, hash join hoặc merge join tùy vào kích thước đầu vào, điều kiện nối và khả năng tận dụng thứ tự hoặc chỉ mục. Tương tự, một điều kiện lọc có thể được thực hiện bằng quét tuần tự hoặc một đường truy cập khác nếu phù hợp. Vì các ước lượng dựa trên thống kê, thống kê lỗi thời hoặc dữ liệu lệch phân bố có thể khiến kế hoạch được chọn không còn phù hợp; cập nhật thống kê và xem kế hoạch thực thi là những bước quan trọng khi phân tích truy vấn chậm.
+
+Ví dụ sau lấy một số bài đăng của tài khoản \texttt{trungnguyen} theo thời gian mới nhất, phù hợp với lược đồ quan hệ của instaBK:
+\begin{verbatim}
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT p.id, p.caption, p.created_at
+FROM posts AS p
+JOIN users AS u ON u.id = p.user_id
+WHERE u.username = 'trungnguyen'
+ORDER BY p.created_at DESC
+LIMIT 20;
+\end{verbatim}
+Kế hoạch cho biết các nút thao tác được chọn, số dòng ước lượng và thực tế, số vòng lặp, thời gian thực thi, cùng thông tin bộ đệm khi yêu cầu. Ví dụ này chỉ minh họa cách kiểm tra kế hoạch; không thể kết luận thuật toán nối hay chỉ mục nào sẽ được chọn nếu chưa chạy trên dữ liệu và cấu hình cụ thể.
+
+\subsubsection{Xử lý truy vấn và duyệt đồ thị trong Neo4j}
+Cypher là ngôn ngữ khai báo: truy vấn mô tả mẫu nút và quan hệ cần tìm mà không yêu cầu người dùng chỉ định thứ tự duyệt. Neo4j phân tích và kiểm tra truy vấn, xây dựng kế hoạch logic, sau đó chọn kế hoạch thực thi. Tùy truy vấn và thống kê, quá trình tìm kiếm có thể bắt đầu bằng cách tra cứu một nút theo nhãn và thuộc tính hoặc quét các nút phù hợp, rồi mở rộng theo các quan hệ được nêu trong mẫu. Các chỉ mục hỗ trợ tìm điểm bắt đầu; sau khi đã có nút, các quan hệ tường minh trong đồ thị cho phép tiếp tục duyệt trực tiếp từ nút đó.
+
+Ví dụ, truy vấn sau tìm các bài đăng do người dùng có \texttt{userId} bằng 3 tạo ra:
+\begin{verbatim}
+MATCH (u:User {userId: 3})-[:POSTED]->(p:Post)
+RETURN p.postId;
+\end{verbatim}
+Chi phí của truy vấn đồ thị phụ thuộc vào cách tìm nút bắt đầu, số bước mở rộng và số quan hệ phải khảo sát. Do đó, truy vấn có điểm bắt đầu chọn lọc và giới hạn phạm vi duyệt thường tránh được việc mở rộng một phần lớn đồ thị. Ngược lại, mẫu duyệt rộng hoặc có độ phân nhánh cao có thể tạo ra nhiều kết quả trung gian. Hiệu năng vì vậy phụ thuộc vào cấu trúc và phân bố của đồ thị, chứ không chỉ vào độ dài câu lệnh Cypher \cite{neo4j_doc}.
+
+\subsubsection{Phân tích kế hoạch: \texttt{EXPLAIN ANALYZE} và \texttt{PROFILE}}
+\texttt{EXPLAIN} trong PostgreSQL hiển thị kế hoạch cùng các ước lượng mà không thực thi truy vấn. Khi thêm \texttt{ANALYZE}, PostgreSQL thực thi truy vấn và đưa thêm số liệu thực tế để đối chiếu với ước lượng; tùy chọn \texttt{BUFFERS} cung cấp thông tin về hoạt động bộ đệm. Việc thực thi này có thể làm thay đổi dữ liệu nếu áp dụng cho câu lệnh ghi, vì vậy cần thận trọng khi phân tích \texttt{UPDATE}, \texttt{DELETE} hoặc câu lệnh có tác dụng phụ.
+
+Neo4j cung cấp hai cách tương ứng để xem kế hoạch. \texttt{EXPLAIN} xây dựng và hiển thị kế hoạch dự kiến mà không chạy truy vấn. \texttt{PROFILE} thực thi truy vấn và bổ sung số liệu quan sát được ở các toán tử, như số dòng đi qua và \textit{database hits} (các lần truy cập dữ liệu logic được ghi nhận bởi bộ thực thi). \texttt{PROFILE} cũng có thể thực thi câu lệnh ghi và gây thay đổi dữ liệu.
+
+Khi phân tích, nên đối chiếu các nút hoặc toán tử, số dòng ước lượng với số dòng thực tế, những bước tạo ra nhiều dữ liệu trung gian, và chi phí truy cập. Chênh lệch lớn giữa ước lượng và thực tế là dấu hiệu cần xem lại thống kê, điều kiện lọc hoặc cấu trúc truy vấn. Thời gian và đơn vị chi phí giữa hai DBMS không thể so sánh trực tiếp chỉ bằng cách đặt hai con số cạnh nhau; cần dùng cùng dữ liệu, cùng điều kiện chạy và hiểu rõ cách mỗi hệ thống đo lường \cite{postgres_doc,neo4j_doc}.
+
+\subsubsection{So sánh và đánh giá PostgreSQL với Neo4j}
+PostgreSQL biểu diễn dữ liệu instaBK bằng các bảng và khóa; việc kết hợp bài đăng với người đăng được thể hiện rõ qua phép nối trên khóa ngoại. Bộ tối ưu hóa có thể thay đổi thứ tự và thuật toán thực hiện các phép toán quan hệ để giảm chi phí. Cách tiếp cận này phù hợp với các truy vấn có cấu trúc bảng rõ ràng, điều kiện lọc và phép tổng hợp.
+
+Neo4j biểu diễn thực thể bằng nút và liên kết bằng quan hệ có hướng, có nhãn. Truy vấn về các kết nối nhiều bước như người dùng theo dõi nhau hoặc người dùng thích bài đăng được diễn đạt thành mẫu đồ thị; bộ thực thi tìm điểm bắt đầu rồi duyệt các quan hệ cần thiết. Cách tiếp cận này giúp mô tả trực tiếp các truy vấn thiên về mối liên kết, nhưng hiệu năng vẫn phụ thuộc vào điểm bắt đầu, độ chọn lọc và số lượng quan hệ được mở rộng.
+
+Không có DBMS nào luôn nhanh hơn cho mọi truy vấn. Đánh giá cần dựa trên workload thực tế, dữ liệu và kế hoạch thực thi: PostgreSQL cung cấp \texttt{EXPLAIN ANALYZE}, còn Neo4j cung cấp \texttt{PROFILE}. Với instaBK, các thao tác quản lý dữ liệu có cấu trúc và phép nối có thể được biểu diễn tự nhiên bằng SQL; các truy vấn tập trung vào đường đi quan hệ có thể được biểu diễn tự nhiên bằng Cypher. Việc lựa chọn phù hợp cần cân nhắc cả cách mô hình hóa, khả năng bảo trì và kết quả đo trên cùng một workload, không chỉ dựa trên loại cơ sở dữ liệu.
