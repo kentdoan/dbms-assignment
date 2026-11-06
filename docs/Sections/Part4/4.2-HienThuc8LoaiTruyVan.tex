@@ -1,6 +1,77 @@
 % ============================================================
-% 4.1. HIỆN THỰC 8 LOẠI TRUY VẤN - CẬP NHẬT BẮT BUỘC
+% 4.2. HIỆN THỰC CÁC LOẠI TRUY VẤN CƠ SỞ DỮ LIỆU
 % ============================================================
 
-\subsection{Hiện thực 8 Loại Truy vấn}
+\subsection{Hiện thực các Loại Truy vấn Cơ sở Dữ liệu}
 
+Theo yêu cầu của đề tài, hệ thống cần đáp ứng tối thiểu 8 loại truy vấn và thao tác dữ liệu cốt lõi trên cơ sở dữ liệu quan hệ (PostgreSQL) từ mục (a) đến mục (h), đồng thời kết hợp câu truy vấn đồ thị đặc thù trên Neo4j phục vụ tính năng gợi ý mạng xã hội.
+
+Dưới đây là phần hiện thực chi tiết cho từng loại truy vấn, bao gồm câu lệnh truy vấn thuần, bối cảnh API nghiệp vụ trong hệ thống \textbf{instaBK} và giải thích hoạt động:
+
+\subsubsection{Loại a --- Truy vấn Thêm dữ liệu (Insert)}
+\noindent\textbf{Thành viên phụ trách:} \textit{Vũ Minh Châu} \\
+\noindent\textbf{API tương ứng:} \texttt{POST /api/posts} (Đăng bài viết mới)
+
+% [Thành viên phụ trách: Vũ Minh Châu - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+
+\subsubsection{Loại b --- Truy vấn Xóa dữ liệu (Delete)}
+\noindent\textbf{Thành viên phụ trách:} \textit{Vũ Minh Châu} \\
+\noindent\textbf{API tương ứng:} \texttt{DELETE /api/posts/:id} (Xóa bài viết kèm Cascade)
+
+% [Thành viên phụ trách: Vũ Minh Châu - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+
+\subsubsection{Loại c --- Truy vấn Cập nhật dữ liệu (Update)}
+\noindent\textbf{Thành viên phụ trách:} \textit{Vũ Minh Châu} \\
+\noindent\textbf{API tương ứng:} \texttt{PATCH /api/posts/:id} (Chỉnh sửa nội dung bài viết)
+
+% [Thành viên phụ trách: Vũ Minh Châu - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+
+\subsubsection{Loại d --- Truy vấn với Điều kiện Đơn (Single Condition)}
+\noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Tuấn Anh} \\
+\noindent\textbf{API tương ứng:} \texttt{GET /api/users/:id} (Lấy thông tin hồ sơ người dùng)
+
+% [Thành viên phụ trách: Nguyễn Tuấn Anh - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+
+\subsubsection{Loại e --- Truy vấn với Điều kiện Phức (Composite Condition)}
+\noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Tuấn Anh} \\
+\noindent\textbf{API tương ứng:} \texttt{GET /api/admin/users} (Lọc danh sách tài khoản quản trị)
+
+% [Thành viên phụ trách: Nguyễn Tuấn Anh - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+
+\subsubsection{Loại f --- Truy vấn Nối nhiều bảng (Join)}
+\noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Trung Nguyên} \\
+\noindent\textbf{API tương ứng:} \texttt{GET /api/feed} (Dòng thời gian cá nhân - Home Feed)
+
+% [Thành viên phụ trách: Nguyễn Trung Nguyên - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+
+\subsubsection{Loại g --- Truy vấn Lồng nhau (Subquery)}
+\noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Trung Nguyên} \\
+\noindent\textbf{API tương ứng:} \texttt{GET /api/feed/explore} (Khám phá bài viết thịnh hành)
+
+% [Thành viên phụ trách: Nguyễn Trung Nguyên - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+
+\subsubsection{Loại h --- Truy vấn Sử dụng Hàm Tổng hợp (Aggregate Functions)}
+\noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Tuấn Anh} \\
+\noindent\textbf{API tương ứng:} \texttt{GET /api/admin/analytics/overview} (Thống kê số liệu hệ thống)
+
+% [Thành viên phụ trách: Nguyễn Tuấn Anh - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+
+\subsubsection{Truy vấn Đồ thị Neo4j Cypher: Gợi ý Bạn bè (Friend-of-Friends)}
+\noindent\textbf{Thành viên phụ trách:} \textit{Đoàn Việt Đức} \\
+\noindent\textbf{API tương ứng:} \texttt{GET /api/users/suggestions} (Gợi ý tài khoản nên theo dõi)
+
+\begin{tcolorbox}[title=\textbf{Truy vấn Cypher Gợi ý Bạn bè (Friend-of-Friends)}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none, breaklines=true, morekeywords={MATCH,WHERE,RETURN,DISTINCT,ORDER,BY,DESC,ASC,LIMIT,COUNT,NOT}]
+MATCH (u:User {userId: $userId})-[:FOLLOWS]->(friend:User)
+      -[:FOLLOWS]->(fof:User)
+WHERE fof.userId <> $userId
+  AND NOT (u)-[:FOLLOWS]->(fof)
+RETURN fof.userId AS suggestedUserId,
+       fof.username AS username,
+       COUNT(DISTINCT friend) AS mutualCount
+ORDER BY mutualCount DESC, suggestedUserId ASC
+LIMIT $limit;
+\end{lstlisting}
+\end{tcolorbox}
+
+Câu truy vấn duyệt đồ thị 2 bước nhảy (\textit{2-hop traversal}) qua cạnh \texttt{[:FOLLOWS]} từ người dùng hiện tại $u$ đến tập bạn bè \texttt{friend} và mở rộng sang các ứng viên \texttt{fof}. Mệnh đề \texttt{WHERE} loại trừ chính người dùng $u$ và những tài khoản mà $u$ đã theo dõi từ trước. Cuối cùng, hàm \texttt{COUNT(DISTINCT friend)} đếm số lượng bạn chung để xếp hạng ưu tiên giảm dần (\texttt{mutualCount DESC}), trước khi tầng Backend kết hợp với bảng \texttt{users} trong PostgreSQL để bổ sung họ tên và ảnh đại diện.
