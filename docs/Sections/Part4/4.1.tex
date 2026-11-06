@@ -1,6 +1,10 @@
-\subsection{Các câu lệnh DDL - PostgreSQL}
+\subsection{Khởi tạo Lược đồ Cơ sở Dữ liệu}
 
-Lược đồ cơ sở dữ liệu được hiện thực bằng các câu lệnh DDL của
+Hệ thống \textbf{instaBK} áp dụng kiến trúc lưu trữ đa hệ quản trị (Polyglot Persistence) kết hợp giữa PostgreSQL và Neo4j. Dưới đây là các câu lệnh DDL định nghĩa cơ sở dữ liệu quan hệ PostgreSQL và các câu lệnh Cypher khởi tạo ràng buộc, đỉnh và cạnh trên Neo4j.
+
+\subsubsection{Các câu lệnh DDL trong PostgreSQL}
+
+Lược đồ cơ sở dữ liệu quan hệ được hiện thực bằng các câu lệnh DDL của
 PostgreSQL. Mỗi bảng sử dụng cột \texttt{SERIAL} làm khóa chính tự
 động tăng khi cần, đồng thời áp dụng các ràng buộc \texttt{NOT NULL},
 \texttt{UNIQUE} và \texttt{CHECK} để bảo đảm tính toàn vẹn dữ liệu.
@@ -9,7 +13,7 @@ enum của PostgreSQL. Các khóa ngoại được bổ sung sau khi tạo bản
 \texttt{ALTER TABLE}, với tùy chọn \texttt{ON DELETE CASCADE} để
 tự động xóa các bản ghi phụ thuộc.
 
-\subsubsection{Định nghĩa các kiểu enum}
+\subsubsubsection{Định nghĩa các kiểu enum}
 
 \begin{tcolorbox}[title=\textbf{Các kiểu enum của PostgreSQL}, colback=gray!5, colframe=black!60]
 \begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
@@ -24,7 +28,7 @@ cho tài khoản và bài đăng, chỉ chấp nhận trạng thái \texttt{acti
 hoặc \texttt{banned}; nhờ đó các giá trị không hợp lệ bị PostgreSQL
 từ chối ngay tại tầng cơ sở dữ liệu.
 
-\subsubsection{Bảng users}
+\subsubsubsection{Bảng users}
 
 \begin{tcolorbox}[title=\textbf{Định nghĩa bảng users}, colback=gray!5, colframe=black!60]
 \begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
@@ -43,7 +47,7 @@ xã hội. Cột \texttt{id} là khóa chính; \texttt{username} vừa bắt bu�
 vừa duy nhất để định danh người dùng, trong khi các thuộc tính còn lại
 lưu họ tên, ảnh đại diện và tiểu sử.
 
-\subsubsection{Bảng accounts}
+\subsubsubsection{Bảng accounts}
 
 \begin{tcolorbox}[title=\textbf{Định nghĩa bảng accounts}, colback=gray!5, colframe=black!60]
 \begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
@@ -72,7 +76,7 @@ khoản. Email là duy nhất, mật khẩu chỉ được lưu dưới dạng g
 còn \texttt{user\_id} là duy nhất và bắt buộc nhằm thể hiện quan hệ
 1--1 giữa một tài khoản đăng nhập và một người dùng.
 
-\subsubsection{Bảng posts}
+\subsubsubsection{Bảng posts}
 
 \begin{tcolorbox}[title=\textbf{Định nghĩa bảng posts}, colback=gray!5, colframe=black!60]
 \begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
@@ -100,7 +104,7 @@ có thể chứa nội dung mô tả và đường dẫn hình ảnh, có trạn
 thời điểm tạo mặc định; \texttt{user\_id} xác định người dùng đã đăng
 bài và được liên kết với bảng \texttt{users}.
 
-\subsubsection{Bảng comments}
+\subsubsubsection{Bảng comments}
 
 \begin{tcolorbox}[title=\textbf{Định nghĩa bảng comments}, colback=gray!5, colframe=black!60]
 \begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
@@ -131,7 +135,7 @@ luận, bài đăng được bình luận và người viết bình luận đề
 \texttt{post\_id} và \texttt{user\_id} lần lượt liên kết bình luận với
 \texttt{posts} và \texttt{users}.
 
-\subsubsection{Bảng hashtags}
+\subsubsubsection{Bảng hashtags}
 
 \begin{tcolorbox}[title=\textbf{Định nghĩa bảng hashtags}, colback=gray!5, colframe=black!60]
 \begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
@@ -146,7 +150,7 @@ Bảng \texttt{hashtags} lưu danh sách các hashtag được sử dụng trong
 hệ thống. Tên hashtag là bắt buộc và duy nhất, tránh việc tạo nhiều
 bản ghi đại diện cho cùng một hashtag.
 
-\subsubsection{Bảng tagged\_with}
+\subsubsubsection{Bảng tagged\_with}
 
 \begin{tcolorbox}[title=\textbf{Định nghĩa bảng tagged\_with}, colback=gray!5, colframe=black!60]
 \begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
@@ -175,7 +179,7 @@ giữa bài đăng và hashtag. Khóa chính ghép \texttt{(post\_id,
 hashtag\_id)} bảo đảm một hashtag không bị gắn lặp lại vào cùng một
 bài đăng.
 
-\subsubsection{Bảng likes}
+\subsubsubsection{Bảng likes}
 
 \begin{tcolorbox}[title=\textbf{Định nghĩa bảng likes}, colback=gray!5, colframe=black!60]
 \begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
@@ -203,7 +207,7 @@ Bảng \texttt{likes} lưu lượt thích của người dùng đối với bài
 Đây cũng là một bảng trung gian cho quan hệ N--M; khóa chính ghép
 ngăn một người dùng thích cùng một bài đăng nhiều lần.
 
-\subsubsection{Bảng follows}
+\subsubsubsection{Bảng follows}
 
 \begin{tcolorbox}[title=\textbf{Định nghĩa bảng follows}, colback=gray!5, colframe=black!60]
 \begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
@@ -233,3 +237,52 @@ người dùng. Khóa chính ghép tránh bản ghi trùng lặp, còn ràng bu�
 \texttt{chk\_follows\_not\_self} ngăn người dùng tự theo dõi chính
 mình. Hai cột \texttt{follower\_id} và \texttt{followee\_id} đều
 tham chiếu đến bảng \texttt{users}.
+
+\subsubsection{Khởi tạo Ràng buộc và Lược đồ Đồ thị trong Neo4j}
+
+Hệ quản trị CSDL đồ thị Neo4j được sử dụng để lưu trữ mạng lưới liên kết người dùng và tương tác bài viết. Trước khi khởi tạo các đỉnh và cạnh, hệ thống thiết lập các ràng buộc duy nhất (Unique Constraints) trên định danh của từng thực thể.
+
+\subsubsubsection{Thiết lập các ràng buộc duy nhất (Constraints)}
+
+\begin{tcolorbox}[title=\textbf{Ràng buộc duy nhất trên Neo4j (Cypher)}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none, breaklines=true, morekeywords={CONSTRAINT,REQUIRE,IS,UNIQUE}]
+CREATE CONSTRAINT user_id_unique IF NOT EXISTS
+FOR (u:User) REQUIRE u.userId IS UNIQUE;
+
+CREATE CONSTRAINT post_id_unique IF NOT EXISTS
+FOR (p:Post) REQUIRE p.postId IS UNIQUE;
+
+CREATE CONSTRAINT hashtag_name_unique IF NOT EXISTS
+FOR (h:Hashtag) REQUIRE h.name IS UNIQUE;
+\end{lstlisting}
+\end{tcolorbox}
+
+Các ràng buộc \texttt{IS UNIQUE} vừa ngăn ngừa việc tạo trùng đỉnh có cùng mã định danh, vừa tự động khởi tạo chỉ mục (Index) giúp định vị nhanh các đỉnh \texttt{:User}, \texttt{:Post} và \texttt{:Hashtag}.
+
+\subsubsubsection{Khởi tạo các đỉnh và mối quan hệ (Nodes \& Relationships)}
+
+\begin{tcolorbox}[title=\textbf{Khởi tạo các Đỉnh (Nodes) trong Neo4j}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none, breaklines=true, morekeywords={MERGE,SET}]
+MERGE (u:User {userId: 1}) SET u.username = 'vietduc';
+MERGE (p:Post {postId: 1});
+MERGE (h:Hashtag {name: 'hcmut'});
+\end{lstlisting}
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=\textbf{Khởi tạo các Mối quan hệ (Relationships) trong Neo4j}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none, breaklines=true, morekeywords={MATCH,MERGE}]
+MATCH (u1:User {userId: 1}), (u2:User {userId: 2})
+MERGE (u1)-[:FOLLOWS]->(u2);
+
+MATCH (u:User {userId: 1}), (p:Post {postId: 1})
+MERGE (u)-[:POSTED]->(p);
+
+MATCH (p:Post {postId: 1}), (h:Hashtag {name: 'hcmut'})
+MERGE (p)-[:TAGGED_WITH]->(h);
+
+MATCH (u:User {userId: 2}), (p:Post {postId: 1})
+MERGE (u)-[:LIKES]->(p);
+\end{lstlisting}
+\end{tcolorbox}
+
+Các thực thể và liên kết có hướng được tạo bằng câu lệnh \texttt{MERGE} để đảm bảo tính lũy đẳng (không sinh bản ghi hoặc cạnh trùng lặp nếu dữ liệu đã tồn tại), phản ánh đầy đủ 4 mối quan hệ: theo dõi (\texttt{:FOLLOWS}), đăng bài (\texttt{:POSTED}), gắn thẻ (\texttt{:TAGGED\_WITH}) và thích bài viết (\texttt{:LIKES}).

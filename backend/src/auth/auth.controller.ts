@@ -62,8 +62,11 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Đăng xuất thành công' })
   @ApiResponse({ status: 401, description: 'Chưa xác thực' })
   @ResponseMessage('Đăng xuất thành công')
-  async logout() {
-    return this.authService.logout();
+  async logout(
+    @CurrentUser('userId') userId: number,
+    @Body('refreshToken') refreshToken?: string,
+  ) {
+    return this.authService.logout(userId, refreshToken);
   }
 
   @Get('me')

@@ -44,7 +44,7 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
 | 1 | `POST` | `/api/auth/register` | Đăng ký tài khoản mới | UC01 | **[C]** | Postgres + Neo4j |
 | 2 | `POST` | `/api/auth/login` | Đăng nhập tài khoản | UC01 | **[R]** | PostgreSQL |
 | 3 | `POST` | `/api/auth/refresh` | Cấp lại Access Token | UC01 | **[U]** | JWT Verify |
-| 4 | `POST` | `/api/auth/logout` | Đăng xuất hệ thống | UC01 | **[U]** | Express Session |
+| 4 | `POST` | `/api/auth/logout` | Đăng xuất hệ thống | UC01 | **[U]** | Cache / Blacklist |
 | 5 | `GET` | `/api/auth/me` | Lấy thông tin tài khoản hiện tại | UC01 | **[R]** | PostgreSQL |
 | **II**| **USER PROFILE MODULE** | | | | | |
 | 6 | `GET` | `/api/users/:id` | Lấy hồ sơ công khai người dùng | UC02 | **[R]** | PostgreSQL |
@@ -179,7 +179,16 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
   - `401 Unauthorized`: `{"statusCode": 401, "message": "Refresh token không hợp lệ hoặc đã hết hạn", "content": null, "dateTime": "..."}`
 
 #### 4. Đăng xuất (`POST /api/auth/logout`)
-- **Header:** `Authorization: Bearer <accessToken>`
+- **Header:** `Authorization: Bearer <accessToken>` (trích xuất `userId` qua `@CurrentUser('userId')`)
+- **Request Body (tùy chọn):**
+  ```json
+  {
+    "refreshToken": "eyJhbGciOi..."
+  }
+  ```
+- **Thực thi:**
+  - Kiểm tra tài khoản người dùng (`user_id = userId`) trong bảng `accounts`.
+  - Nếu có truyền `refreshToken`, xác thực chữ ký/thời hạn, đối chiếu `userId` trong payload khớp với phiên hiện tại và đưa `refreshToken` vào `tokenBlacklist` để chặn việc dùng lại token cũ tại `/api/auth/refresh`.
 - **Response Success (200 OK):**
   ```json
   {
@@ -189,7 +198,9 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
     "dateTime": "2026-11-01T16:00:00.000Z"
   }
   ```
-- **Error Responses:** `401 Unauthorized`.
+- **Error Responses:**
+  - `401 Unauthorized`: `{"statusCode": 401, "message": "Refresh token không hợp lệ hoặc đã hết hạn", "content": null, "dateTime": "..."}`
+  - `401 Unauthorized`: `{"statusCode": 401, "message": "Refresh token không thuộc về tài khoản hiện tại", "content": null, "dateTime": "..."}`
 
 #### 5. Lấy thông tin tài khoản phiên hiện tại (`GET /api/auth/me`)
 - **Header:** `Authorization: Bearer <accessToken>`
