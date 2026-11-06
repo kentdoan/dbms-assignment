@@ -4,13 +4,210 @@
 % ============================================================
 
 \subsection{Chuyên đề 2: Chỉ mục (Index)}
-\noindent\textbf{Thành viên phụ trách:} \textit{Thành viên 2 - [Họ và Tên]}
+\noindent\textbf{Thành viên phụ trách:} \textit{Thành viên 2 - Trần Lê Minh}
 
+\paragraph{Khái niệm chung.}
+Chỉ mục (index) là một cấu trúc dữ liệu phụ (auxiliary file) được xây dựng trên một hoặc nhiều thuộc tính của bảng, giúp hệ quản trị tìm đến bản ghi cần thiết mà không phải quét toàn bộ file dữ liệu. Có thể hình dung index giống phần mục lục ở cuối sách: thay vì lật từng trang, ta tra từ khóa trong mục lục để biết số trang cần mở. Mỗi index thường là một tập các mục $\langle$giá trị khóa, con trỏ$\rangle$ được sắp xếp theo giá trị khóa, và được gọi là một \textit{access path} (đường truy cập) trên thuộc tính đó.
+
+Theo bài giảng, chỉ mục một mức (single-level index) có thể được phân loại theo hai góc nhìn:
+\begin{itemize}
+  \item \textbf{Theo mật độ:} \textit{dense index} có một mục cho mọi giá trị khóa (mọi bản ghi), còn \textit{sparse (nondense) index} chỉ có mục cho một số giá trị, ví dụ mỗi block dữ liệu một mục ứng với bản ghi đầu tiên của block (\textit{block anchor}).
+  \item \textbf{Theo quan hệ với thứ tự vật lý của file:} \textit{primary index} (file được sắp theo trường khóa), \textit{clustering index} (file được sắp theo trường không phải khóa) và \textit{secondary index} (file không được sắp theo trường đánh chỉ mục). Một file chỉ có tối đa một primary hoặc clustering index vì dữ liệu chỉ có thể được sắp xếp vật lý theo một thứ tự, nhưng có thể có nhiều secondary index.
+\end{itemize}
+
+Khi bản thân file index đã lớn, ta có thể tạo tiếp index cho index, hình thành \textit{multilevel index}. Trong ví dụ của bài giảng với file 30.000 bản ghi nhân viên, tìm kiếm tuyến tính trung bình cần khoảng 5.000 lần truy cập block, tìm nhị phân trên primary index một mức cần 10 lần, còn multilevel index 3 mức chỉ cần 4 lần. Tuy nhiên, multilevel index tĩnh rất khó chèn/xóa vì mỗi mức là một file có thứ tự. Vì vậy các hệ quản trị hiện nay dùng \textbf{B-tree} và \textbf{B\textsuperscript{+}-tree}: các cây tìm kiếm cân bằng, mỗi node tương ứng một block đĩa và luôn được giữ đầy từ một nửa đến hoàn toàn, nên khi chèn/xóa chỉ cần tách (\textit{split}) hoặc gộp (\textit{merge}) node cục bộ. Điểm khác biệt chính là B-tree đặt con trỏ dữ liệu ở mọi mức, còn B\textsuperscript{+}-tree chỉ đặt ở các node lá và các lá được nối với nhau. Nhờ đó node trong của B\textsuperscript{+}-tree chứa được nhiều khóa hơn (fan-out lớn hơn, cây thấp hơn) và hỗ trợ tốt truy vấn theo khoảng.
+
+Các phần dưới đây trình bày cách hai hệ quản trị trong đề tài là PostgreSQL (mô hình quan hệ) và Neo4j (mô hình đồ thị) hiện thực các ý tưởng trên, với ví dụ lấy từ lược đồ cơ sở dữ liệu mạng xã hội của nhóm.
+
+% ------------------------------------------------------------
 \subsubsection{Cơ chế Chỉ mục trong PostgreSQL (B-Tree, GIN, GiST)}
-% [Thành viên 2 biên soạn nội dung]
+% ------------------------------------------------------------
 
+\paragraph{Tổ chức lưu trữ và vai trò của index.}
+PostgreSQL lưu dữ liệu của mỗi bảng trong một \textit{heap file} gồm các trang (page) có kích thước mặc định 8\,KB, và các dòng trong heap không được sắp xếp theo khóa nào. Mỗi dòng được định danh bằng \texttt{ctid} (TID), là cặp (số hiệu block, vị trí trong block), đóng vai trò như \textit{record pointer} trong bài giảng. Mọi index trong PostgreSQL đều là một file riêng, ánh xạ giá trị khóa sang TID. Vì heap không có thứ tự, xét theo cách phân loại ở trên thì hầu hết index trong PostgreSQL thuộc dạng \textit{secondary index} và là \textit{dense index}. PostgreSQL cũng không duy trì clustered index như SQL Server: lệnh \texttt{CLUSTER} chỉ sắp xếp lại bảng theo một index tại thời điểm chạy, các dòng được chèn sau đó không được giữ đúng thứ tự.
+
+PostgreSQL tự động tạo index cho các ràng buộc \texttt{PRIMARY KEY} và \texttt{UNIQUE}. Trong lược đồ của nhóm, các cột như \texttt{users.username}, \texttt{accounts.email} hay khóa chính ghép \texttt{(follower\_id, followee\_id)} của bảng \texttt{follows} đều đã có sẵn index nhờ cơ chế này. Với các cột khác, người thiết kế phải tự tạo bằng lệnh \texttt{CREATE INDEX}. Hệ thống hỗ trợ sáu loại index: B-tree (mặc định), Hash, GiST, SP-GiST, GIN và BRIN. Phần này tập trung vào ba loại quan trọng nhất là B-tree, GIN và GiST.
+
+\paragraph{B-tree.}
+Đây là loại index được dùng khi viết \texttt{CREATE INDEX} mà không chỉ định \texttt{USING}. Dù mang tên B-tree, cấu trúc thực tế của PostgreSQL gần với B\textsuperscript{+}-tree trong bài giảng: các cặp (khóa, TID) nằm ở trang lá, trang trong (internal page) chỉ chứa khóa phân tách và con trỏ xuống trang con, và các trang cùng mức được liên kết với trang anh em bên trái và bên phải. Hiện thực này dựa trên thuật toán của Lehman và Yao, cho phép nhiều tiến trình đọc và ghi đồng thời mà không cần khóa cả cây.
+
+Do mỗi node là một trang 8\,KB nên fan-out của B-tree rất lớn. Ước lượng thô với khóa kiểu \texttt{INT} (cột \texttt{id SERIAL} trong lược đồ, 4 byte): sau khi cộng header của tuple, phần đệm căn lề 8 byte và con trỏ dòng, mỗi mục trong index tốn khoảng 20 byte, nên một trang chứa được khoảng 400 mục. Khi đó cây 3 mức đã chứa được cỡ $400^3 = 64$ triệu khóa, nghĩa là tìm một dòng trong bảng hàng chục triệu dòng chỉ cần khoảng 3--4 lần đọc trang index và 1 lần đọc heap.
+
+B-tree hỗ trợ các toán tử so sánh \texttt{<}, \texttt{<=}, \texttt{=}, \texttt{>=}, \texttt{>}, cùng với \texttt{BETWEEN}, \texttt{IN}, \texttt{IS NULL} và tìm theo tiền tố \texttt{LIKE 'abc\%'} (khi collation phù hợp). Vì các lá đã có thứ tự, B-tree còn trả được kết quả đã sắp xếp cho \texttt{ORDER BY} mà không cần sắp xếp lại. Một số tính năng đáng chú ý:
+\begin{itemize}
+  \item \textbf{Multicolumn index:} index trên nhiều cột (tối đa 32 cột), khóa được sắp theo thứ tự từ điển (lexicographic) giống phần \textit{Indexes on Multiple Keys} của bài giảng. Index chỉ được dùng hiệu quả khi điều kiện truy vấn có chứa cột đứng đầu (\textit{leftmost prefix}). Ví dụ, khóa chính \texttt{(follower\_id, followee\_id)} của bảng \texttt{follows} giúp tìm nhanh ``một người đang theo dõi những ai'', nhưng không giúp tìm ``những ai đang theo dõi một người''; truy vấn thứ hai cần thêm index riêng trên \texttt{followee\_id}.
+  \item \textbf{Index-only scan:} nếu mọi cột cần lấy đều nằm trong index (có thể thêm cột phụ bằng mệnh đề \texttt{INCLUDE}), PostgreSQL trả kết quả trực tiếp từ index mà không cần đọc heap.
+  \item \textbf{Deduplication} (từ PostgreSQL 13): các khóa trùng nhau được gom thành một mục kèm danh sách TID, giúp index trên cột có nhiều giá trị lặp nhỏ đi đáng kể. Ý tưởng này tương tự ``option 2'' của secondary index trên trường không khóa trong bài giảng.
+\end{itemize}
+
+Ví dụ, truy vấn trang cá nhân thường lấy các bài viết mới nhất của một người dùng từ bảng \texttt{posts(id, caption, image\_url, status, created\_at, user\_id)}:
+\begin{verbatim}
+CREATE INDEX idx_posts_user_created
+    ON posts (user_id, created_at DESC);
+
+SELECT id, caption, image_url
+FROM posts
+WHERE user_id = 42
+ORDER BY created_at DESC
+LIMIT 20;
+\end{verbatim}
+Index này vừa lọc theo \texttt{user\_id}, vừa trả sẵn thứ tự theo thời gian nên câu truy vấn không cần thêm bước sắp xếp.
+
+\paragraph{GIN (Generalized Inverted Index).}
+B-tree xem mỗi giá trị của cột là một khóa nguyên khối, nên không phù hợp khi cột chứa giá trị \textit{phức hợp} như mảng (array), tài liệu \texttt{jsonb} hoặc văn bản cần tìm kiếm toàn văn (\textit{full-text search}). GIN giải quyết vấn đề này bằng ý tưởng \textit{inverted index} (chỉ mục ngược) của các công cụ tìm kiếm: tách mỗi giá trị thành nhiều phần tử (element), rồi với mỗi phần tử lưu danh sách các dòng chứa nó. Bên trong, GIN gồm một B-tree trên các phần tử; mỗi phần tử trỏ tới một \textit{posting list} (danh sách TID ngắn) hoặc một \textit{posting tree} (một B-tree chứa TID khi danh sách quá dài). Cấu trúc này rất giống ``option 3'' của secondary index trên trường không khóa trong bài giảng: mỗi giá trị khóa có một mục, cộng thêm một mức gián tiếp (\textit{indirection}) để chứa nhiều con trỏ.
+
+GIN hỗ trợ các toán tử như \texttt{@>} (chứa), \texttt{<@} (được chứa), \texttt{\&\&} (có phần tử chung) cho mảng; \texttt{?} và \texttt{@>} cho \texttt{jsonb}; \texttt{@@} cho full-text search. Lược đồ của nhóm không có cột mảng hay \texttt{jsonb} (hashtag đã được chuẩn hóa thành hai bảng \texttt{hashtags} và \texttt{tagged\_with}), nên GIN phù hợp nhất cho các chức năng tìm kiếm văn bản: tìm bài viết theo từ khóa trong \texttt{caption} và tìm người dùng theo một phần họ tên.
+\begin{verbatim}
+-- full-text search on post captions
+CREATE INDEX idx_posts_caption_fts
+    ON posts USING GIN (to_tsvector('simple', caption));
+SELECT id, caption FROM posts
+WHERE to_tsvector('simple', caption) @@ to_tsquery('simple', 'bachkhoa');
+
+-- substring search on users' full names
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX idx_users_fullname_trgm
+    ON users USING GIN (full_name gin_trgm_ops);
+SELECT id, username, full_name FROM users
+WHERE full_name ILIKE '%minh%';
+\end{verbatim}
+Cấu hình \texttt{simple} được dùng vì PostgreSQL chưa có sẵn cấu hình ngôn ngữ cho tiếng Việt. Extension \texttt{pg\_trgm} tách chuỗi thành các bộ 3 ký tự liên tiếp (\textit{trigram}); khi kết hợp với GIN, nó tăng tốc được truy vấn dạng \texttt{LIKE}/\texttt{ILIKE '\%abc\%'}, là dạng truy vấn mà B-tree không dùng được.
+
+Đánh đổi của GIN là \textbf{tìm kiếm nhanh nhưng cập nhật chậm}, vì chèn một dòng có thể phải cập nhật nhiều phần tử trong index. Để giảm chi phí này, GIN mặc định bật tùy chọn \texttt{fastupdate}: các mục mới được ghi tạm vào một \textit{pending list} và chỉ được gộp vào cấu trúc chính sau đó (khi \texttt{VACUUM} chạy hoặc khi danh sách đầy). Do đó GIN phù hợp với dữ liệu đọc nhiều, ghi ít.
+
+\paragraph{GiST (Generalized Search Tree).}
+GiST không phải một cấu trúc cụ thể mà là một \textit{framework} để xây dựng các cây tìm kiếm cân bằng cho những kiểu dữ liệu không có thứ tự tuyến tính rõ ràng, như dữ liệu hình học (điểm, đa giác), kiểu khoảng (range type) hay dữ liệu bản đồ của PostGIS. Mỗi node trong GiST lưu một ``vùng bao'' mô tả toàn bộ các phần tử trong cây con, ví dụ hình chữ nhật bao (\textit{bounding box}) như trong R-tree. Khác với B-tree, vùng của các node anh em có thể chồng lấn nhau, nên khi tìm kiếm có thể phải đi xuống nhiều nhánh. Người phát triển kiểu dữ liệu chỉ cần cài đặt một vài hàm (ví dụ hàm kiểm tra một vùng có thể chứa kết quả hay không, hàm chọn cách tách node), còn việc quản lý cây, chèn, tách node và xử lý đồng thời do PostgreSQL đảm nhiệm.
+
+GiST hỗ trợ các toán tử như \texttt{\&\&} (chồng lấn), \texttt{@>} (chứa), \texttt{<<} (nằm hoàn toàn bên trái), và đặc biệt là tìm \textit{k láng giềng gần nhất} (\textit{k-nearest neighbor}) bằng toán tử khoảng cách \texttt{<->} trong \texttt{ORDER BY}. GiST cũng được dùng để cài đặt \textit{exclusion constraint}, ví dụ không cho phép hai lịch đặt phòng bị trùng thời gian. Lược đồ của nhóm không có dữ liệu không gian hay kiểu khoảng, nhưng GiST vẫn có ích khi kết hợp với \texttt{pg\_trgm} để tìm các \texttt{username} gần giống nhất với chuỗi người dùng nhập vào (hữu ích khi gõ sai chính tả):
+\begin{verbatim}
+CREATE INDEX idx_users_username_trgm
+    ON users USING GIST (username gist_trgm_ops);
+
+SELECT username
+FROM users
+ORDER BY username <-> 'minh'   -- trigram distance
+LIMIT 5;
+\end{verbatim}
+So với GIN, GiST thường nhỏ hơn và cập nhật nhanh hơn nhưng tìm kiếm có thể chậm hơn do phải duyệt nhiều nhánh. Bù lại, GiST trigram hỗ trợ sắp xếp theo khoảng cách \texttt{<->} để lấy $k$ kết quả gần nhất, điều mà GIN trigram không làm được. Với full-text search, tài liệu PostgreSQL khuyến nghị dùng GIN cho dữ liệu ít thay đổi.
+
+\paragraph{Các loại index và tính năng khác.}
+\begin{itemize}
+  \item \textbf{Hash:} chỉ hỗ trợ phép so sánh bằng (\texttt{=}), không hỗ trợ truy vấn khoảng hay sắp xếp. Trong thực tế B-tree thường vẫn được ưu tiên vì linh hoạt hơn.
+  \item \textbf{BRIN (Block Range Index):} chỉ lưu giá trị nhỏ nhất và lớn nhất cho mỗi dải block liên tiếp nên kích thước rất nhỏ. Đây là một dạng \textit{sparse index}, hiệu quả khi thứ tự vật lý của dữ liệu tương quan với giá trị cột, ví dụ cột \texttt{posts.created\_at} khi bài viết chủ yếu được chèn thêm theo thời gian.
+  \item \textbf{SP-GiST:} tương tự GiST nhưng dành cho các cấu trúc phân hoạch không chồng lấn như quadtree, k-d tree, radix tree.
+  \item \textbf{Partial index:} chỉ đánh chỉ mục các dòng thỏa một điều kiện, ví dụ chỉ index các bài viết đang hiển thị: \texttt{CREATE INDEX ... ON posts (user\_id, created\_at DESC) WHERE status = 'active';}.
+  \item \textbf{Expression index:} index trên kết quả của một biểu thức, tương ứng với \textit{function-based index} của Oracle trong bài giảng, ví dụ \texttt{CREATE INDEX ... ON users (lower(username));} để tìm tên đăng nhập không phân biệt hoa thường.
+\end{itemize}
+
+\paragraph{Cách index được sử dụng và chi phí.}
+Việc có dùng index hay không do bộ tối ưu truy vấn (\textit{query planner}) quyết định dựa trên thống kê dữ liệu. Có thể kiểm tra bằng \texttt{EXPLAIN} hoặc \texttt{EXPLAIN ANALYZE}, với các kiểu quét thường gặp:
+\begin{itemize}
+  \item \textit{Seq Scan}: quét toàn bộ bảng.
+  \item \textit{Index Scan}: duyệt index rồi đọc từng dòng tương ứng trong heap.
+  \item \textit{Index Only Scan}: lấy dữ liệu trực tiếp từ index.
+  \item \textit{Bitmap Index Scan} kết hợp \textit{Bitmap Heap Scan}: quét index để tạo một bitmap trong bộ nhớ đánh dấu các trang cần đọc, sau đó đọc heap theo thứ tự vật lý. Nhiều bitmap từ nhiều index có thể được kết hợp bằng phép AND/OR, giống ý tưởng bitmap index trong bài giảng, nhưng bitmap này chỉ được tạo tạm thời khi chạy truy vấn chứ không lưu trên đĩa.
+\end{itemize}
+Index không miễn phí: mỗi lệnh \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE} phải cập nhật thêm tất cả index liên quan, và index chiếm thêm dung lượng đĩa. Với cột có độ chọn lọc thấp như \texttt{accounts.role} (chỉ vài giá trị), planner thường vẫn chọn Seq Scan vì đọc index rồi truy cập ngẫu nhiên vào heap còn tốn hơn quét tuần tự. Ngoài ra, PostgreSQL \textbf{không tự tạo index cho cột khóa ngoại}, nên với các cột như \texttt{posts.user\_id}, \texttt{comments.post\_id} hay \texttt{likes.post\_id}, người thiết kế thường cần tạo index thủ công để tăng tốc phép JOIN.
+
+% ------------------------------------------------------------
 \subsubsection{Cơ chế Chỉ mục trong Neo4j và Tính chất Index-free Adjacency}
-% [Thành viên 2 biên soạn nội dung]
+% ------------------------------------------------------------
 
+\paragraph{Mô hình và cách lưu trữ.}
+Neo4j là hệ quản trị cơ sở dữ liệu đồ thị theo mô hình \textit{labeled property graph}. Dữ liệu gồm các \textit{node} có \textit{label}, các \textit{relationship} có hướng và có kiểu, và cả node lẫn relationship đều có thể mang các \textit{property} dạng key--value. Trong hệ thống của nhóm (xem lược đồ Neo4j ở mục 3.2), Neo4j đóng vai trò lưu mạng lưới liên kết xã hội: mỗi người dùng là một node \texttt{:User} với thuộc tính \texttt{userId} (tương ứng với \texttt{users.id} trong PostgreSQL) và \texttt{username}, còn quan hệ theo dõi là relationship có hướng \texttt{(:User)-[:FOLLOWS]->(:User)}. Như vậy, thay vì lưu thành các dòng trong bảng trung gian \texttt{follows} như PostgreSQL, quan hệ theo dõi được lưu trực tiếp thành relationship giữa hai node.
+
+Neo4j là một \textit{native graph database}, nghĩa là tầng lưu trữ được thiết kế riêng cho đồ thị thay vì chạy trên một hệ quan hệ hay key--value store có sẵn. Trong định dạng lưu trữ truyền thống của Neo4j, node, relationship và property được lưu trong các file riêng (\textit{store file}) gồm các bản ghi có kích thước cố định. Nhờ kích thước cố định, vị trí của một bản ghi trên đĩa được tính trực tiếp từ ID của nó ($\text{offset} = \text{ID} \times \text{kích thước bản ghi}$) mà không cần tra cứu thêm. Trong đó:
+\begin{itemize}
+  \item Bản ghi \textbf{node} lưu con trỏ tới relationship đầu tiên và property đầu tiên của node.
+  \item Bản ghi \textbf{relationship} lưu ID của node đầu và node cuối, kiểu relationship, và các con trỏ tới relationship trước/sau trong chuỗi relationship của \textit{từng} node đầu mút. Như vậy, các relationship của một node tạo thành một danh sách liên kết đôi (\textit{doubly linked list}).
+\end{itemize}
+
+\paragraph{Tính chất Index-free Adjacency.}
+\textit{Index-free adjacency} nghĩa là mỗi node tự ``biết'' các node kề với nó thông qua con trỏ vật lý. Khi đi từ một node sang các node láng giềng, Neo4j không cần tra cứu index toàn cục nào: nó chỉ đọc bản ghi node, lấy con trỏ tới relationship đầu tiên rồi lần theo chuỗi liên kết (\textit{pointer chasing}). Mỗi bước nhảy (\textit{hop}) có chi phí xấp xỉ $O(1)$, và tổng chi phí duyệt tỉ lệ với \textbf{số relationship thực sự được duyệt}, không phụ thuộc vào kích thước toàn bộ đồ thị.
+
+So sánh với cơ sở dữ liệu quan hệ: để tìm những người mà một người dùng đang theo dõi, PostgreSQL phải JOIN bảng \texttt{users} với bảng \texttt{follows}; dù có B-tree index, mỗi lần JOIN vẫn là một lần tra index với chi phí $O(\log n)$, trong đó $n$ là kích thước bảng. Khi bảng lớn lên, mỗi bước JOIN đều chậm đi, và với truy vấn nhiều bước (người mà người tôi theo dõi đang theo dõi, \ldots) thì chi phí cùng kết quả trung gian tăng rất nhanh. Trong Neo4j, quan hệ có thể xem như đã được ``JOIN sẵn'' tại thời điểm ghi dữ liệu, nên chi phí được dồn về lúc ghi và việc đọc theo quan hệ trở nên rẻ.
+
+\paragraph{Vai trò của index trong Neo4j.}
+Index-free adjacency không có nghĩa là Neo4j không cần index. Một truy vấn Cypher thường gồm hai giai đoạn: (1) tìm \textit{node xuất phát} (\textit{anchor node}), ví dụ người dùng có \texttt{userId} cho trước; (2) duyệt đồ thị từ node đó. Giai đoạn (2) dùng con trỏ, còn giai đoạn (1) là bài toán tra cứu theo giá trị thuộc tính, giống hệt trong cơ sở dữ liệu quan hệ, và cần index. Nếu không có index phù hợp, Neo4j phải quét toàn bộ node mang label tương ứng (\textit{NodeByLabelScan}), hoặc tệ hơn là toàn bộ node trong cơ sở dữ liệu (\textit{AllNodesScan}). Nói ngắn gọn: \textbf{index dùng để tìm điểm bắt đầu, con trỏ dùng để đi tiếp}.
+
+Index trong Neo4j được tạo và xóa bằng Cypher, có thể đặt trên cả node lẫn relationship, và được query planner tự động chọn khi phù hợp nên người viết truy vấn không cần chỉ định. Neo4j 5 chia index thành hai nhóm.
+
+\textit{Nhóm search-performance index} (tăng tốc tìm kiếm chính xác):
+\begin{itemize}
+  \item \textbf{Token lookup index:} ánh xạ label sang các node, hoặc kiểu relationship sang các relationship. Mỗi cơ sở dữ liệu có tối đa hai index loại này (một cho node, một cho relationship) và chúng được tạo sẵn theo mặc định. Đây là index giúp tìm nhanh ``tất cả node \texttt{:User}''.
+  \item \textbf{Range index:} loại đa dụng nhất, hỗ trợ mọi kiểu giá trị, dùng cho so sánh bằng, truy vấn khoảng, tìm theo tiền tố (\texttt{STARTS WITH}) và kiểm tra thuộc tính có tồn tại hay không. Có thể tạo range index trên nhiều thuộc tính (\textit{composite index}). Từ Neo4j 5, range index thay thế cho loại B-tree index của các phiên bản trước.
+  \item \textbf{Text index:} chỉ áp dụng cho thuộc tính kiểu chuỗi, được tối ưu cho các điều kiện \texttt{CONTAINS} và \texttt{ENDS WITH}.
+  \item \textbf{Point index:} dành cho dữ liệu không gian kiểu \texttt{Point}, hỗ trợ truy vấn theo khoảng cách và theo hình chữ nhật bao.
+\end{itemize}
+
+\textit{Nhóm semantic index} (tìm kiếm gần đúng, có tính điểm tương đồng):
+\begin{itemize}
+  \item \textbf{Full-text index:} xây dựng trên thư viện Apache Lucene, dùng bộ phân tích (\textit{analyzer}) để tách từ và hỗ trợ tìm kiếm theo độ liên quan. Loại index này được truy vấn qua các procedure như \texttt{db.index.fulltext.queryNodes}.
+  \item \textbf{Vector index:} lưu các vector \textit{embedding} để tìm những node ``tương tự'' theo khoảng cách vector, phục vụ các ứng dụng gợi ý hoặc tìm kiếm ngữ nghĩa.
+\end{itemize}
+Ngoài ra, khi tạo ràng buộc duy nhất (\textit{uniqueness constraint}), Neo4j tự tạo một range index đi kèm, tương tự cách PostgreSQL tạo index cho ràng buộc \texttt{UNIQUE}.
+
+\paragraph{Ví dụ.}
+Script khởi tạo Neo4j của nhóm tạo ràng buộc duy nhất \texttt{user\_id\_unique} trên \texttt{userId}; ràng buộc này kéo theo một range index dùng để tìm node xuất phát. Nếu cần tìm người dùng theo tên đăng nhập, có thể tạo thêm một range index trên \texttt{username}:
+\begin{verbatim}
+// Uniqueness constraint on userId (backed by a range index)
+CREATE CONSTRAINT user_id_unique IF NOT EXISTS
+FOR (u:User) REQUIRE u.userId IS UNIQUE;
+
+// Optional range index for looking up users by username
+CREATE INDEX user_username IF NOT EXISTS
+FOR (u:User) ON (u.username);
+
+// Follow suggestion: users followed by people I follow
+MATCH (me:User {userId: 6})-[:FOLLOWS]->(f:User)-[:FOLLOWS]->(s:User)
+WHERE s <> me AND NOT EXISTS { (me)-[:FOLLOWS]->(s) }
+RETURN s.username AS username, count(f) AS mutualFollows
+ORDER BY mutualFollows DESC
+LIMIT 10;
+\end{verbatim}
+Khi chạy truy vấn cuối với \texttt{PROFILE}, kế hoạch thực thi sẽ có bước \textit{NodeUniqueIndexSeek} trên index của ràng buộc \texttt{user\_id\_unique} để tìm node \texttt{me}, sau đó là các bước \textit{Expand} đi theo relationship \texttt{:FOLLOWS} bằng con trỏ mà không cần tra thêm index nào.
+
+% ------------------------------------------------------------
 \subsubsection{So sánh và Đánh giá (PostgreSQL vs. Neo4j)}
-% [Thành viên 2 biên soạn nội dung]
+% ------------------------------------------------------------
+
+Bảng \ref{tab:index-pg-neo4j} tóm tắt sự khác nhau trong cách hai hệ quản trị sử dụng chỉ mục.
+
+\begin{table}[h!]
+\centering
+\small
+\caption{So sánh cơ chế chỉ mục giữa PostgreSQL và Neo4j}
+\label{tab:index-pg-neo4j}
+\begin{tabular}{|p{0.18\textwidth}|p{0.35\textwidth}|p{0.35\textwidth}|}
+\hline
+\textbf{Tiêu chí} & \textbf{PostgreSQL} & \textbf{Neo4j} \\
+\hline
+Mô hình dữ liệu & Quan hệ (bảng, dòng, khóa ngoại) & Đồ thị (node, relationship, property) \\
+\hline
+Biểu diễn mối quan hệ & Lưu gián tiếp qua giá trị khóa ngoại và bảng trung gian (\texttt{follows}, \texttt{likes}), phải JOIN khi truy vấn & Lưu trực tiếp bằng con trỏ vật lý giữa các bản ghi \\
+\hline
+Vai trò của index & Dùng cho cả lọc dữ liệu lẫn JOIN giữa các bảng & Chủ yếu để tìm node xuất phát; duyệt quan hệ không cần index \\
+\hline
+Chi phí mỗi bước nối & Khoảng $O(\log n)$ cho mỗi lần tra B-tree, tăng theo kích thước bảng & Khoảng $O(1)$ cho mỗi hop, không phụ thuộc kích thước đồ thị \\
+\hline
+Các loại index & B-tree (mặc định), Hash, GiST, SP-GiST, GIN, BRIN & Token lookup, range, text, point, full-text (Lucene), vector \\
+\hline
+Tìm kiếm văn bản & GIN với \texttt{tsvector}, GIN/GiST với \texttt{pg\_trgm} & Text index, full-text index \\
+\hline
+Dữ liệu không gian & GiST, SP-GiST (mạnh hơn khi dùng PostGIS) & Point index \\
+\hline
+Tùy biến index & Rất linh hoạt: multicolumn, partial, expression, \texttt{INCLUDE} & Ít tùy chọn hơn, có composite range index \\
+\hline
+Thế mạnh & Lọc, sắp xếp, thống kê, tổng hợp trên tập dữ liệu lớn & Truy vấn nhiều bước theo quan hệ, tìm đường, gợi ý \\
+\hline
+\end{tabular}
+\end{table}
+
+\paragraph{Phân tích qua bài toán mạng xã hội.}
+Xét truy vấn ``tìm những người dùng cách $k$ bước theo quan hệ theo dõi'' (người tôi theo dõi, người mà họ theo dõi, \ldots). Trong PostgreSQL, quan hệ này được lưu trong bảng \texttt{follows(follower\_id, followee\_id)}; khóa chính ghép bắt đầu bằng \texttt{follower\_id} nên mỗi bước có thể tra B-tree. Tuy vậy, mỗi mức độ sâu cần thêm một phép self-JOIN (hoặc một vòng lặp của \texttt{WITH RECURSIVE}), và với mỗi người ở mức trước, hệ thống lại tra B-tree một lần. Nếu mỗi người theo dõi trung bình $d$ người thì số lần tra index tăng theo cỡ $d^k$, mỗi lần có chi phí $O(\log n)$. Trong Neo4j, chỉ cần một lần tra index để tìm người dùng ban đầu, sau đó toàn bộ việc mở rộng là lần theo con trỏ của relationship \texttt{:FOLLOWS}. Số node được duyệt vẫn tăng theo cỡ $d^k$, nhưng mỗi bước rẻ hơn và không chậm đi khi tổng số người dùng tăng lên. Đây là lý do các truy vấn đi qua từ 3 bước quan hệ trở lên thường là thế mạnh rõ rệt của cơ sở dữ liệu đồ thị.
+
+\paragraph{Hạn chế của mỗi bên.}
+Index-free adjacency chỉ có lợi cho các truy vấn \textit{cục bộ}, tức là bắt đầu từ một vài node rồi đi theo quan hệ. Với các truy vấn \textit{toàn cục} như ``đếm số bài viết theo từng tháng'' hay ``tính trung bình lượt thích của mọi bài viết'', Neo4j vẫn phải quét rất nhiều node, trong khi PostgreSQL với B-tree, BRIN và bộ tối ưu truy vấn lâu năm thường xử lý tốt hơn. Neo4j cũng gặp khó với \textit{supernode}: một node có rất nhiều relationship (ví dụ tài khoản người nổi tiếng có hàng triệu người theo dõi) khiến chuỗi relationship rất dài, làm chậm mọi truy vấn đi qua node đó. Ngược lại, điểm yếu của PostgreSQL là các truy vấn nhiều bước JOIN khó viết, khó tối ưu và chậm dần khi dữ liệu tăng. Ở cả hai hệ thống, mỗi index đều làm tăng chi phí ghi và dung lượng lưu trữ, nên chỉ nên tạo index cho những thuộc tính thường xuyên xuất hiện trong điều kiện tìm kiếm.
+
+\paragraph{Kết luận.}
+PostgreSQL và Neo4j đều dựa trên những ý tưởng chỉ mục kinh điển trong bài giảng (cây cân bằng nhiều mức, inverted index, function-based index), nhưng sử dụng chúng theo hai triết lý khác nhau. PostgreSQL dùng index làm công cụ trung tâm cho cả tìm kiếm lẫn nối dữ liệu, với nhiều loại index cho nhiều kiểu dữ liệu khác nhau. Neo4j đưa việc ``nối'' vào ngay trong cấu trúc lưu trữ thông qua index-free adjacency và chỉ dùng index để tìm điểm bắt đầu. Điều này giải thích cách phân vai trong hệ thống của nhóm: PostgreSQL lưu dữ liệu dạng bảng có cấu trúc rõ ràng (tài khoản, bài viết, bình luận, lượt thích) và xử lý các truy vấn lọc, sắp xếp, thống kê; Neo4j lưu đồ thị theo dõi giữa người dùng để phục vụ các truy vấn nhiều bước như gợi ý tài khoản theo dõi chung, nơi index-free adjacency phát huy ưu thế.
