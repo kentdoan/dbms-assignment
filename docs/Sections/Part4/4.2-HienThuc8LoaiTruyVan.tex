@@ -10,21 +10,108 @@ Dưới đây là phần hiện thực chi tiết cho từng loại truy vấn, 
 
 \subsubsection{Loại a --- Truy vấn Thêm dữ liệu (Insert)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Vũ Minh Châu} \\
-\noindent\textbf{API tương ứng:} \texttt{POST /api/posts} (Đăng bài viết mới)
+\noindent\textbf{API tương ứng:} \texttt{POST /api/posts} (Đăng bài viết mới kèm ảnh và hashtags)
 
-% [Thành viên phụ trách: Vũ Minh Châu - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+\noindent\textbf{Bối cảnh nghiệp vụ:} Khi người dùng tạo bài viết mới, thao tác này tác động đến 3 bảng: \texttt{posts}, \texttt{hashtags} và bảng liên kết nhiều-nhiều \texttt{tagged\_with}. Để đảm bảo tính toàn vẹn dữ liệu (ACID), chuỗi câu lệnh được thực thi bên trong một \textit{Database Transaction}.
+
+\begin{tcolorbox}[title=\textbf{Truy vấn Thêm bài viết mới và gắn thẻ Hashtag}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none, breaklines=true, morekeywords={BEGIN,COMMIT,INSERT,INTO,VALUES,RETURNING,ON,CONFLICT,DO,NOTHING,SELECT,FROM,WHERE,IN}]
+BEGIN;
+
+-- Buoc 1: Chen bai viet moi vao bang posts
+INSERT INTO posts (caption, image_url, status, user_id, created_at)
+VALUES (
+    'Ky niem ngay hoi Bach Khoa! #hcmut #tech',
+    'https://example.com/hcmut.jpg',
+    'active',
+    2,
+    NOW()
+)
+RETURNING id;  -- Gia su sinh ra id = 7
+
+-- Buoc 2: Upsert hashtag (bo qua neu tag_name da ton tai)
+INSERT INTO hashtags (tag_name)
+VALUES ('hcmut'), ('tech')
+ON CONFLICT (tag_name) DO NOTHING;
+
+-- Buoc 3: Tao lien ket N-M giua bai viet va hashtag
+INSERT INTO tagged_with (post_id, hashtag_id)
+SELECT 7, id
+FROM hashtags
+WHERE tag_name IN ('hcmut', 'tech')
+ON CONFLICT DO NOTHING;
+
+COMMIT;
+\end{lstlisting}
+\end{tcolorbox}
+
+\noindent\textbf{Giải thích cơ chế hoạt động:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Mệnh đề \texttt{RETURNING id}:} Sau khi chèn bài viết vào bảng \texttt{posts}, PostgreSQL trả về ngay giá trị khóa chính sinh tự động từ sequence \texttt{posts\_id\_seq}, giúp loại bỏ truy vấn phụ và tránh tranh chấp dữ liệu (\textit{Race condition}).
+    \item \textbf{Cơ chế \texttt{ON CONFLICT (tag\_name) DO NOTHING}:} Giải quyết xung đột khóa duy nhất (\texttt{UNIQUE}) trên cột \texttt{tag\_name}. Nếu hashtag đã có sẵn trong từ điển, CSDL sẽ bỏ qua mà không ném lỗi \textit{duplicate key}.
+    \item \textbf{Kỹ thuật \texttt{INSERT INTO ... SELECT}:} Ghép trực tiếp ID bài viết mới với tập hợp các \texttt{hashtag\_id} tìm được qua danh sách tên hashtag, tối ưu thành một lệnh chèn duy nhất thay vì lặp từng câu lệnh riêng rẽ.
+    \item \textbf{Transaction (\texttt{BEGIN ... COMMIT}):} Đảm bảo tính nguyên tử (\textit{Atomicity}) -- nếu bất kỳ thao tác nào gặp lỗi, toàn bộ thay đổi sẽ được \texttt{ROLLBACK}, không để lại bản ghi rác trong hệ thống.
+\end{itemize}
 
 \subsubsection{Loại b --- Truy vấn Xóa dữ liệu (Delete)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Vũ Minh Châu} \\
-\noindent\textbf{API tương ứng:} \texttt{DELETE /api/posts/:id} (Xóa bài viết kèm Cascade)
+\noindent\textbf{API tương ứng:} \texttt{DELETE /api/posts/:id} (Xóa bài viết kèm cơ chế Cascade)
 
-% [Thành viên phụ trách: Vũ Minh Châu - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+\noindent\textbf{Bối cảnh nghiệp vụ:} Cho phép tác giả bài viết hoặc tài khoản Quản trị viên (\texttt{admin}) xóa vĩnh viễn một bài viết khỏi hệ thống mà không để lại dữ liệu mồ côi (\textit{orphaned data}).
+
+\begin{tcolorbox}[title=\textbf{Truy vấn Xóa bài viết với kiểm tra phân quyền và Cascade}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none, breaklines=true, morekeywords={DELETE,FROM,WHERE,AND,OR,EXISTS,SELECT}]
+-- Xoa bai viet theo ID kem dieu kien quyen so huu hoac admin
+DELETE FROM posts
+WHERE id = :postId
+  AND (
+      user_id = :currentUserId
+      OR EXISTS (
+          SELECT 1
+          FROM accounts
+          WHERE user_id = :currentUserId
+            AND role = 'admin'
+      )
+  );
+\end{lstlisting}
+\end{tcolorbox}
+
+\noindent\textbf{Giải thích cơ chế hoạt động và tác động Cascade:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Kiểm tra thẩm quyền tại tầng CSDL:} Mệnh đề \texttt{WHERE} lồng điều kiện \texttt{EXISTS} đảm bảo chỉ tác giả bài viết (\texttt{user\_id = :currentUserId}) hoặc tài khoản có \texttt{role = 'admin'} mới có thể thực thi xóa. Nếu không thỏa mãn, số dòng bị ảnh hưởng trả về 0.
+    \item \textbf{Cơ chế lan truyền xóa (\texttt{ON DELETE CASCADE}):} Trong lược đồ DDL của hệ thống, các bảng phụ thuộc đều khai báo ràng buộc khóa ngoại tham chiếu tới \texttt{posts(id)} với hành vi \texttt{CASCADE}:
+    \begin{itemize}
+        \item \texttt{comments} $\xrightarrow{\text{fk\_comments\_post}}$ \texttt{posts(id)} --- \texttt{ON DELETE CASCADE}
+        \item \texttt{likes} $\xrightarrow{\text{fk\_likes\_post}}$ \texttt{posts(id)} --- \texttt{ON DELETE CASCADE}
+        \item \texttt{tagged\_with} $\xrightarrow{\text{fk\_tagged\_with\_post}}$ \texttt{posts(id)} --- \texttt{ON DELETE CASCADE}
+    \end{itemize}
+    Do đó, khi bản ghi tại bảng \texttt{posts} bị xóa, PostgreSQL tự động dọn dẹp toàn bộ bình luận, lượt thích và thẻ hashtag liên quan mà không cần viết thêm các lệnh \texttt{DELETE} riêng lẻ, đảm bảo tính toàn vẹn tham chiếu (\textit{Referential Integrity}).
+\end{itemize}
 
 \subsubsection{Loại c --- Truy vấn Cập nhật dữ liệu (Update)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Vũ Minh Châu} \\
-\noindent\textbf{API tương ứng:} \texttt{PATCH /api/posts/:id} (Chỉnh sửa nội dung bài viết)
+\noindent\textbf{API tương ứng:} \texttt{PATCH /api/posts/:id} (Chỉnh sửa nội dung caption bài viết)
 
-% [Thành viên phụ trách: Vũ Minh Châu - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+\noindent\textbf{Bối cảnh nghiệp vụ:} Người dùng cập nhật mô tả (\texttt{caption}) cho bài viết của chính mình sau khi đã đăng tải, giữ nguyên hình ảnh, thời gian tạo và các tương tác hiện có.
+
+\begin{tcolorbox}[title=\textbf{Truy vấn Cập nhật Caption bài viết an toàn}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none, breaklines=true, morekeywords={UPDATE,SET,WHERE,AND,RETURNING}]
+-- Cap nhat caption bai viet co kiem tra dieu kien tac gia
+UPDATE posts
+SET caption = :newCaption
+WHERE id = :postId
+  AND user_id = :currentUserId
+  AND status = 'active'
+RETURNING id, caption, image_url, status, user_id, created_at;
+\end{lstlisting}
+\end{tcolorbox}
+
+\noindent\textbf{Giải thích cơ chế hoạt động:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Mệnh đề \texttt{SET caption = :newCaption}:} Chỉ định trường duy nhất được phép thay đổi, ngăn chặn việc can thiệp trái phép vào các cột nhạy cảm khác như \texttt{user\_id}, \texttt{status} hay \texttt{created\_at}.
+    \item \textbf{Kiểm soát điều kiện cập nhật:} Mệnh đề \texttt{WHERE id = :postId AND user\_id = :currentUserId AND status = 'active'} đảm bảo bài viết phải đang hoạt động và người thực hiện phải là chính chủ. Nếu vi phạm, truy vấn không làm thay đổi bản ghi nào, giúp tầng Backend phân biệt để trả về mã lỗi \texttt{403 Forbidden} hoặc \texttt{404 Not Found}.
+    \item \textbf{Mệnh đề \texttt{RETURNING}:} Trả về trạng thái dữ liệu mới nhất của bản ghi sau cập nhật ngay trong một chu kỳ truy vấn (\textit{Single Round-Trip}), giúp Backend lập tức đóng gói vào DTO phản hồi mà không tốn thêm tài nguyên thực hiện câu \texttt{SELECT} bổ sung.
+\end{itemize}
 
 \subsubsection{Loại d --- Truy vấn với Điều kiện Đơn (Single Condition)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Tuấn Anh} \\
