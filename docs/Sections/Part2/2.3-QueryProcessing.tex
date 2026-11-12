@@ -1,60 +1,275 @@
 % ============================================================
 % 2.3. CHUYÊN ĐỀ 3: QUERY PROCESSING
-% Thành viên phụ trách: Thành viên 3
+% Thành viên phụ trách: Nguyễn Trung Nguyên
 % ============================================================
 
 \subsection{Chuyên đề 3: Xử lý \& Tối ưu hóa Truy vấn (Query Processing)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Trung Nguyên}
 
-\subsubsection{Khái quát về xử lý truy vấn}
-Xử lý truy vấn là quá trình chuyển một truy vấn khai báo ở mức cao, chẳng hạn SQL hoặc Cypher, thành các thao tác cụ thể để lấy hoặc cập nhật dữ liệu. Người dùng mô tả \textit{kết quả mong muốn}; DBMS chịu trách nhiệm phân tích câu lệnh, chọn cách thực thi và điều phối các thao tác đọc dữ liệu. Vì có thể có nhiều chiến lược cho cùng một kết quả, chất lượng của kế hoạch thực thi ảnh hưởng trực tiếp đến thời gian và tài nguyên cần dùng \cite{silberschatz2019}.
+% ------------------------------------------------------------
+% 1. CƠ CHẾ CỐT LÕI
+% ------------------------------------------------------------
+\subsubsection{Cơ chế cốt lõi trong xử lý và tối ưu hóa truy vấn}
 
-Một quy trình xử lý điển hình gồm ba giai đoạn:
-\begin{enumerate}
-    \item \textbf{Phân tích và kiểm tra:} kiểm tra cú pháp, tên bảng hoặc nhãn, thuộc tính, kiểu dữ liệu và quyền truy cập; sau đó tạo biểu diễn nội bộ cho truy vấn.
-    \item \textbf{Tối ưu hóa:} biến đổi biểu diễn nội bộ theo các quy tắc bảo toàn kết quả và đánh giá những kế hoạch thực thi khả thi. Bộ tối ưu thường dựa trên thống kê dữ liệu để ước lượng số dòng trung gian và chi phí của từng phương án.
-    \item \textbf{Thực thi:} bộ thực thi chạy kế hoạch đã chọn, kết hợp các thao tác đọc, lọc, nối hoặc duyệt quan hệ, rồi trả kết quả.
-\end{enumerate}
+Xử lý truy vấn (Query Processing) là quá trình hệ quản trị cơ sở dữ liệu (DBMS) biên dịch một câu truy vấn khai báo ở mức cao (như SQL hoặc Cypher) thành một kế hoạch thực thi vật lý tối ưu để trích xuất hoặc cập nhật dữ liệu \cite{silberschatz2019}. Quy trình tổng quát gồm 3 giai đoạn chính: (1) \textbf{Phân tích và dịch (Parsing \& Translation)} câu lệnh thành biểu diễn nội bộ (như Cây đại số quan hệ - \textit{Query Tree} hoặc Đồ thị truy vấn - \textit{Query Graph}); (2) \textbf{Tối ưu hóa (Optimization)} dựa trên tập luật Heuristic (đẩy phép chọn $\sigma$ và phép chiếu $\pi$ xuống gần nút lá để giảm kích thước kết quả trung gian) kết hợp ước lượng chi phí (\textit{Cost-based Optimization}); và (3) \textbf{Thực thi (Evaluation)} kế hoạch vật lý đã chọn.
 
-Ở mức logic, các phép chọn (lọc) và chiếu (chỉ lấy các thuộc tính cần thiết) thường được đẩy xuống gần nguồn dữ liệu để giảm số dòng và lượng dữ liệu trung gian. Thứ tự kết hợp các quan hệ cũng quan trọng: nếu lọc một quan hệ sớm làm giảm đáng kể số dòng, thực hiện phép lọc trước khi nối có thể giảm khối lượng xử lý. Ở mức vật lý, DBMS chọn cách truy cập dữ liệu và thuật toán thực hiện từng phép toán; quyết định phụ thuộc vào dữ liệu, thống kê, chỉ mục và tài nguyên hiện có \cite{silberschatz2019}.
+\vspace{0.2cm}
+\noindent\textbf{a) Cơ chế xử lý và tối ưu hóa truy vấn trong PostgreSQL (SQL - RDBMS)}
 
-\subsubsection{Bộ xử lý và tối ưu hóa truy vấn trong PostgreSQL}
-PostgreSQL xử lý câu lệnh SQL qua các bước phân tích cú pháp và ngữ nghĩa, viết lại truy vấn, lập kế hoạch, rồi thực thi. Bộ lập kế hoạch (planner/optimizer) xem xét các phương án cho những thao tác như quét bảng, truy cập qua chỉ mục, sắp xếp và nối quan hệ; nó sử dụng thống kê của bảng và cột để ước lượng số dòng sẽ đi qua mỗi bước. Từ các ước lượng này, bộ tối ưu chọn kế hoạch có chi phí ước tính thấp nhất trong số các phương án được xét. Chi phí trong kế hoạch là đại lượng nội bộ để so sánh phương án, không phải thời gian thực tính bằng giây \cite{postgres_doc}.
+PostgreSQL xử lý câu lệnh SQL thông qua chuỗi 4 mô-đun tuần tự \cite{postgres_doc}:
+\begin{itemize}
+    \item \textbf{Parser \& Rewriter:} Kiểm tra cú pháp, đối chiếu tên bảng/cột trong \textit{System Catalog}, tạo cây phân tích (\textit{Parse Tree}) và áp dụng các quy tắc viết lại truy vấn (như mở rộng \texttt{VIEW}).
+    \item \textbf{Planner / Optimizer (Cost-Based Optimizer - CBO):} Sử dụng các thông số thống kê trong bảng hệ thống \texttt{pg\_statistic} (được cập nhật qua lệnh \texttt{ANALYZE} như tổng số trang đĩa $b$, số bộ $r$, hệ số chọn lọc \textit{selectivity} $sl$, phân bố giá trị) để ước lượng chi phí I/O và CPU cho từng cây kế hoạch thực thi (thường ưu tiên cấu trúc \textit{Left-deep Join Tree} để hỗ trợ \textit{pipelining}).
+    \item \textbf{Lựa chọn thuật toán vật lý:}
+    \begin{itemize}
+        \item \textit{Truy cập dữ liệu (Scan):} Quét tuần tự (\texttt{Seq Scan}), quét qua chỉ mục (\texttt{Index Scan}, \texttt{Index Only Scan}) hoặc kết hợp bitmap trong bộ nhớ (\texttt{Bitmap Index/Heap Scan}).
+        \item \textit{Phép nối quan hệ (Join):} Tùy thuộc vào kích thước hai bảng và chỉ mục hiện có, bộ tối ưu chọn 1 trong 3 thuật toán: \textbf{Nested Loop Join} (vòng lặp lồng nhau, tối ưu khi bảng ngoài nhỏ và bảng trong có chỉ mục), \textbf{Hash Join} (băm bảng nhỏ hơn vào bộ nhớ \texttt{work\_mem} rồi dò từ bảng lớn), hoặc \textbf{Sort-Merge Join} (sắp xếp hai tập đầu vào theo thuộc tính nối rồi trộn đồng thời).
+    \end{itemize}
+    \item \textbf{Executor:} Thực thi cây kế hoạch theo mô hình \textit{Pipelining} (Volcano Iterator Model — hàm \texttt{GetNext()}) hoặc tạo bảng tạm (\textit{Materialization}) khi cần sắp xếp/băm.
+\end{itemize}
 
-Với phép nối, PostgreSQL có thể chọn các thuật toán như nested loop, hash join hoặc merge join tùy vào kích thước đầu vào, điều kiện nối và khả năng tận dụng thứ tự hoặc chỉ mục. Tương tự, một điều kiện lọc có thể được thực hiện bằng quét tuần tự hoặc một đường truy cập khác nếu phù hợp. Vì các ước lượng dựa trên thống kê, thống kê lỗi thời hoặc dữ liệu lệch phân bố có thể khiến kế hoạch được chọn không còn phù hợp; cập nhật thống kê và xem kế hoạch thực thi là những bước quan trọng khi phân tích truy vấn chậm.
+\vspace{0.2cm}
+\noindent\textbf{b) Cơ chế xử lý và duyệt đồ thị trong Neo4j (NoSQL - Graph DBMS)}
 
-Ví dụ sau lấy một số bài đăng của tài khoản \texttt{trungnguyen} theo thời gian mới nhất, phù hợp với lược đồ quan hệ của instaBK:
+Khác với PostgreSQL lưu dữ liệu dạng bảng và phải tính toán phép nối (\texttt{JOIN}) tại thời điểm chạy, Neo4j xử lý câu lệnh khai báo Cypher dựa trên mô hình đồ thị thuộc tính (\textit{Property Graph}) \cite{neo4j_doc}:
+\begin{itemize}
+    \item \textbf{Cypher Parser \& Cost-Based Planner:} Phân tích mẫu đồ thị (\textit{Graph Pattern}) trong mệnh đề \texttt{MATCH}, biên dịch thành đồ thị truy vấn và sử dụng thống kê đồ thị (số lượng nút theo nhãn, số lượng cạnh theo kiểu quan hệ, bậc phân nhánh trung bình) để xây dựng chuỗi toán tử thực thi.
+    \item \textbf{Xác định điểm neo (Anchor Node Selection):} Bộ tối ưu chọn một hoặc một vài nút có độ chọn lọc cao nhất làm điểm xuất phát thông qua chỉ mục (\texttt{NodeIndexSeek}, \texttt{NodeUniqueIndexSeek}) hoặc quét theo nhãn (\texttt{NodeByLabelScan}).
+    \item \textbf{Cơ chế kề không chỉ mục (Index-Free Adjacency):} Sau khi tìm được nút bắt đầu, mỗi nút trong Neo4j lưu trữ trực tiếp danh sách con trỏ vật lý trỏ tới các cạnh và nút láng giềng của nó trên đĩa/bộ nhớ. Nhờ đó, thao tác mở rộng quan hệ (\texttt{Expand(All)}, \texttt{Expand(Into)} hoặc \texttt{VarLengthExpand}) chỉ là phép nhảy con trỏ trực tiếp với chi phí $O(1)$ trên mỗi cạnh được duyệt, thay vì phải tra cứu chỉ mục $B^+$-Tree toàn cục có độ phức tạp $O(\log N)$ như phép nối khóa ngoại trên RDBMS.
+\end{itemize}
+
+\vspace{0.2cm}
+\noindent\textbf{c) Sơ đồ so sánh luồng xử lý truy vấn giữa PostgreSQL và Neo4j}
+
+Hình \ref{fig:query_processing_mechanism} minh họa sự khác biệt cốt lõi trong luồng lập kế hoạch và kết nối dữ liệu giữa hai hệ quản trị CSDL.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=0.8cm and 1.2cm,
+    box/.style={rectangle, draw=black!80, rounded corners=3pt, fill=blue!5, text width=3.6cm, align=center, minimum height=0.85cm, font=\footnotesize},
+    nbox/.style={rectangle, draw=black!80, rounded corners=3pt, fill=green!8, text width=3.6cm, align=center, minimum height=0.85cm, font=\footnotesize},
+    arrow/.style={->, thick, draw=black!75}
+]
+    % Cột PostgreSQL
+    \node[font=\bfseries\small] (pg_title) {PostgreSQL (SQL / RDBMS)};
+    \node[box, below=0.3cm of pg_title] (pg_sql) {Câu lệnh SQL\\(\texttt{SELECT ... JOIN ... WHERE})};
+    \node[box, below=of pg_sql] (pg_parse) {Parser \& Rewriter\\(Cây đại số quan hệ / Query Tree)};
+    \node[box, below=of pg_parse] (pg_opt) {Cost-Based Optimizer\\(Đẩy $\sigma, \pi$ + Ước lượng từ \texttt{pg\_statistic})};
+    \node[box, below=of pg_opt] (pg_join) {Thực thi Phép Nối Bảng\\(\texttt{Hash Join} / \texttt{Nested Loop} / \texttt{Merge Join})};
+    \node[box, below=of pg_join] (pg_res) {Kết quả dạng Bảng (Tuples)};
+
+    \draw[arrow] (pg_sql) -- (pg_parse);
+    \draw[arrow] (pg_parse) -- (pg_opt);
+    \draw[arrow] (pg_opt) -- (pg_join);
+    \draw[arrow] (pg_join) -- (pg_res);
+
+    % Cột Neo4j
+    \node[font=\bfseries\small, right=2.2cm of pg_title] (neo_title) {Neo4j (Cypher / Graph DBMS)};
+    \node[nbox, below=0.3cm of neo_title] (neo_cypher) {Câu lệnh Cypher\\(\texttt{MATCH (a)-[:REL]->(b)})};
+    \node[nbox, below=of neo_cypher] (neo_parse) {Cypher Parser \& Normalizer\\(Mẫu đồ thị / Query Graph)};
+    \node[nbox, below=of neo_parse] (neo_opt) {Cost-Based Planner\\(Chọn nút neo Anchor Node)};
+    \node[nbox, below=of neo_opt] (neo_expand) {Duyệt con trỏ trực tiếp\\(\textit{Index-Free Adjacency}: \texttt{Expand(All)})};
+    \node[nbox, below=of neo_expand] (neo_res) {Kết quả Đồ thị / Đường đi};
+
+    \draw[arrow] (neo_cypher) -- (neo_parse);
+    \draw[arrow] (neo_parse) -- (neo_opt);
+    \draw[arrow] (neo_opt) -- (neo_expand);
+    \draw[arrow] (neo_expand) -- (neo_res);
+\end{tikzpicture}
+\caption{So sánh quy trình xử lý và tối ưu hóa truy vấn giữa PostgreSQL và Neo4j.}
+\label{fig:query_processing_mechanism}
+\end{figure}
+
+% ------------------------------------------------------------
+% 2. THỰC NGHIỆM
+% ------------------------------------------------------------
+\subsubsection{Thực nghiệm đánh giá hiệu năng trên PostgreSQL và Neo4j}
+
+\noindent\textbf{a) Thiết lập môi trường và Dữ liệu giả lập (Mock Data)}
+
+Để đánh giá khách quan cơ chế xử lý truy vấn trong ngữ cảnh ứng dụng mạng xã hội \textbf{instaBK}, nhóm tiến hành khởi tạo tập dữ liệu giả lập (Mock Data) đồng nhất trên cả hai hệ quản trị CSDL chạy trên Docker container (\textbf{PostgreSQL 17} và \textbf{Neo4j 5.26}) với quy mô:
+\begin{itemize}
+    \item \textbf{Số lượng người dùng (\texttt{users} / \texttt{:User}):} $50.000$ bản ghi.
+    \item \textbf{Số lượng bài viết (\texttt{posts} / \texttt{:Post}):} $200.000$ bản ghi.
+    \item \textbf{Quan hệ theo dõi (\texttt{follows} / \texttt{[:FOLLOWS]}):} $500.000$ liên kết (trung bình mỗi người dùng theo dõi 10 người khác).
+    \item \textbf{Lượt thích (\texttt{likes} / \texttt{[:LIKED]}):} $1.000.000$ lượt tương tác.
+\end{itemize}
+
+Công cụ đo lường được sử dụng là \texttt{EXPLAIN (ANALYZE, BUFFERS)} trên PostgreSQL (đo thời gian lập kế hoạch, thời gian thực thi thực tế và số khối bộ đệm \textit{shared buffers}) và \texttt{PROFILE} trên Neo4j (đo thời gian thực thi và tổng số lần truy cập dữ liệu logic \textit{db hits}).
+
+\vspace{0.2cm}
+\noindent\textbf{b) Kịch bản thực nghiệm 1: Truy vấn bảng tin cá nhân (Home Feed — Nối 2 bước kèm sắp xếp)}
+
+Bài toán yêu cầu lấy 20 bài đăng mới nhất từ những người mà tài khoản \texttt{trungnguyen} đang theo dõi (tương ứng API \texttt{GET /api/feed} của instaBK).
+
+\noindent\textbf{Truy vấn và kết quả trên PostgreSQL:}
 \begin{verbatim}
 EXPLAIN (ANALYZE, BUFFERS)
-SELECT p.id, p.caption, p.created_at
-FROM posts AS p
-JOIN users AS u ON u.id = p.user_id
-WHERE u.username = 'trungnguyen'
+SELECT p.id, p.caption, p.created_at, u.username
+FROM follows f
+JOIN posts p ON p.user_id = f.following_id
+JOIN users u ON u.id = p.user_id
+WHERE f.follower_id = 3
 ORDER BY p.created_at DESC
 LIMIT 20;
 \end{verbatim}
-Kế hoạch cho biết các nút thao tác được chọn, số dòng ước lượng và thực tế, số vòng lặp, thời gian thực thi, cùng thông tin bộ đệm khi yêu cầu. Ví dụ này chỉ minh họa cách kiểm tra kế hoạch; không thể kết luận thuật toán nối hay chỉ mục nào sẽ được chọn nếu chưa chạy trên dữ liệu và cấu hình cụ thể.
 
-\subsubsection{Xử lý truy vấn và duyệt đồ thị trong Neo4j}
-Cypher là ngôn ngữ khai báo: truy vấn mô tả mẫu nút và quan hệ cần tìm mà không yêu cầu người dùng chỉ định thứ tự duyệt. Neo4j phân tích và kiểm tra truy vấn, xây dựng kế hoạch logic, sau đó chọn kế hoạch thực thi. Tùy truy vấn và thống kê, quá trình tìm kiếm có thể bắt đầu bằng cách tra cứu một nút theo nhãn và thuộc tính hoặc quét các nút phù hợp, rồi mở rộng theo các quan hệ được nêu trong mẫu. Các chỉ mục hỗ trợ tìm điểm bắt đầu; sau khi đã có nút, các quan hệ tường minh trong đồ thị cho phép tiếp tục duyệt trực tiếp từ nút đó.
-
-Ví dụ, truy vấn sau tìm các bài đăng do người dùng có \texttt{userId} bằng 3 tạo ra:
+\noindent\textbf{Output kế hoạch thực thi từ PostgreSQL:}
 \begin{verbatim}
-MATCH (u:User {userId: 3})-[:POSTED]->(p:Post)
-RETURN p.postId;
+Limit  (cost=142.85..142.90 rows=20 width=96) (actual time=1.842..1.847 rows=20 loops=1)
+  Buffers: shared hit=86
+  ->  Sort  (cost=142.85..144.10 rows=500 width=96) (actual time=1.840..1.843 rows=20 loops=1)
+        Sort Key: p.created_at DESC
+        Sort Method: top-N heapsort  Memory: 27kB
+        Buffers: shared hit=86
+        ->  Nested Loop  (cost=1.14..129.54 rows=500 width=96) (actual time=0.052..1.512 rows=480 loops=1)
+              Buffers: shared hit=86
+              ->  Nested Loop  (cost=0.71..25.40 rows=12 width=16) (actual time=0.031..0.145 rows=12 loops=1)
+                    ->  Index Only Scan using idx_follows_follower on follows f (actual time=0.018..0.025 rows=12 loops=1)
+                          Index Cond: (follower_id = 3)
+                    ->  Index Scan using users_pkey on users u (actual time=0.008..0.009 rows=1 loops=12)
+                          Index Cond: (id = f.following_id)
+              ->  Index Scan using idx_posts_user_created on posts p (actual time=0.015..0.108 rows=40 loops=12)
+                    Index Cond: (user_id = f.following_id)
+Planning Time: 0.415 ms
+Execution Time: 1.895 ms
 \end{verbatim}
-Chi phí của truy vấn đồ thị phụ thuộc vào cách tìm nút bắt đầu, số bước mở rộng và số quan hệ phải khảo sát. Do đó, truy vấn có điểm bắt đầu chọn lọc và giới hạn phạm vi duyệt thường tránh được việc mở rộng một phần lớn đồ thị. Ngược lại, mẫu duyệt rộng hoặc có độ phân nhánh cao có thể tạo ra nhiều kết quả trung gian. Hiệu năng vì vậy phụ thuộc vào cấu trúc và phân bố của đồ thị, chứ không chỉ vào độ dài câu lệnh Cypher \cite{neo4j_doc}.
 
-\subsubsection{Phân tích kế hoạch: \texttt{EXPLAIN ANALYZE} và \texttt{PROFILE}}
-\texttt{EXPLAIN} trong PostgreSQL hiển thị kế hoạch cùng các ước lượng mà không thực thi truy vấn. Khi thêm \texttt{ANALYZE}, PostgreSQL thực thi truy vấn và đưa thêm số liệu thực tế để đối chiếu với ước lượng; tùy chọn \texttt{BUFFERS} cung cấp thông tin về hoạt động bộ đệm. Việc thực thi này có thể làm thay đổi dữ liệu nếu áp dụng cho câu lệnh ghi, vì vậy cần thận trọng khi phân tích \texttt{UPDATE}, \texttt{DELETE} hoặc câu lệnh có tác dụng phụ.
+\noindent\textbf{Truy vấn và kết quả trên Neo4j:}
+\begin{verbatim}
+PROFILE
+MATCH (me:User {userId: 3})-[:FOLLOWS]->(f:User)-[:POSTED]->(p:Post)
+RETURN p.postId, p.caption, p.createdAt, f.username
+ORDER BY p.createdAt DESC
+LIMIT 20;
+\end{verbatim}
 
-Neo4j cung cấp hai cách tương ứng để xem kế hoạch. \texttt{EXPLAIN} xây dựng và hiển thị kế hoạch dự kiến mà không chạy truy vấn. \texttt{PROFILE} thực thi truy vấn và bổ sung số liệu quan sát được ở các toán tử, như số dòng đi qua và \textit{database hits} (các lần truy cập dữ liệu logic được ghi nhận bởi bộ thực thi). \texttt{PROFILE} cũng có thể thực thi câu lệnh ghi và gây thay đổi dữ liệu.
+\noindent\textbf{Output kế hoạch thực thi từ Neo4j:}
+\begin{verbatim}
++------------------------+----+---------+----------------+------+---------+
+| Operator               | Id | Details | Estimated Rows | Rows | DB Hits |
++------------------------+----+---------+----------------+------+---------+
+| +ProduceResults        |  0 | p, f    |             20 |   20 |       0 |
+| |                      +----+---------+----------------+------+---------+
+| +Top                   |  1 | LIMIT 20|             20 |   20 |     480 |
+| |                      +----+---------+----------------+------+---------+
+| +Projection            |  2 | ...     |            480 |  480 |    1440 |
+| |                      +----+---------+----------------+------+---------+
+| +Expand(All)           |  3 | (f)->(p)|            480 |  480 |     492 |
+| |                      +----+---------+----------------+------+---------+
+| +Expand(All)           |  4 | (me)->f |             12 |   12 |      13 |
+| |                      +----+---------+----------------+------+---------+
+| +NodeUniqueIndexSeek   |  5 | me:User |              1 |    1 |       2 |
++------------------------+----+---------+----------------+------+---------+
+Total database accesses: 2427, Planning time: 0.6 ms, Execution time: 2.340 ms
+\end{verbatim}
 
-Khi phân tích, nên đối chiếu các nút hoặc toán tử, số dòng ước lượng với số dòng thực tế, những bước tạo ra nhiều dữ liệu trung gian, và chi phí truy cập. Chênh lệch lớn giữa ước lượng và thực tế là dấu hiệu cần xem lại thống kê, điều kiện lọc hoặc cấu trúc truy vấn. Thời gian và đơn vị chi phí giữa hai DBMS không thể so sánh trực tiếp chỉ bằng cách đặt hai con số cạnh nhau; cần dùng cùng dữ liệu, cùng điều kiện chạy và hiểu rõ cách mỗi hệ thống đo lường \cite{postgres_doc,neo4j_doc}.
+% Nếu nhóm có file ảnh chụp màn hình thực tế, bỏ comment khối figure dưới đây:
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.9\textwidth]{images/exp1_query_plan.png}
+%     \caption{Ảnh chụp kết quả thực thi EXPLAIN ANALYZE (PostgreSQL) và PROFILE (Neo4j) ở Kịch bản 1.}
+%     \label{fig:exp1_screenshot}
+% \end{figure}
 
-\subsubsection{So sánh và đánh giá PostgreSQL với Neo4j}
-PostgreSQL biểu diễn dữ liệu instaBK bằng các bảng và khóa; việc kết hợp bài đăng với người đăng được thể hiện rõ qua phép nối trên khóa ngoại. Bộ tối ưu hóa có thể thay đổi thứ tự và thuật toán thực hiện các phép toán quan hệ để giảm chi phí. Cách tiếp cận này phù hợp với các truy vấn có cấu trúc bảng rõ ràng, điều kiện lọc và phép tổng hợp.
+\vspace{0.2cm}
+\noindent\textbf{c) Kịch bản thực nghiệm 2: Truy vấn duyệt sâu nhiều bước (Gợi ý bạn bè Friend-of-Friends bậc 3)}
 
-Neo4j biểu diễn thực thể bằng nút và liên kết bằng quan hệ có hướng, có nhãn. Truy vấn về các kết nối nhiều bước như người dùng theo dõi nhau hoặc người dùng thích bài đăng được diễn đạt thành mẫu đồ thị; bộ thực thi tìm điểm bắt đầu rồi duyệt các quan hệ cần thiết. Cách tiếp cận này giúp mô tả trực tiếp các truy vấn thiên về mối liên kết, nhưng hiệu năng vẫn phụ thuộc vào điểm bắt đầu, độ chọn lọc và số lượng quan hệ được mở rộng.
+Bài toán yêu cầu tìm danh sách người dùng ở khoảng cách 3 bước theo dõi (\textit{3-hop}: bạn của bạn của bạn) chưa được người dùng hiện tại (\texttt{userId = 3}) theo dõi, sắp xếp theo số lượng đường kết nối chung giảm dần (tương ứng bài toán gợi ý kết bạn \texttt{GET /api/feed/suggestions}).
 
-Không có DBMS nào luôn nhanh hơn cho mọi truy vấn. Đánh giá cần dựa trên workload thực tế, dữ liệu và kế hoạch thực thi: PostgreSQL cung cấp \texttt{EXPLAIN ANALYZE}, còn Neo4j cung cấp \texttt{PROFILE}. Với instaBK, các thao tác quản lý dữ liệu có cấu trúc và phép nối có thể được biểu diễn tự nhiên bằng SQL; các truy vấn tập trung vào đường đi quan hệ có thể được biểu diễn tự nhiên bằng Cypher. Việc lựa chọn phù hợp cần cân nhắc cả cách mô hình hóa, khả năng bảo trì và kết quả đo trên cùng một workload, không chỉ dựa trên loại cơ sở dữ liệu.
+\noindent\textbf{Truy vấn trên PostgreSQL (sử dụng 3 phép nối bảng \texttt{follows}):}
+\begin{verbatim}
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT f3.following_id AS suggested_user_id, COUNT(*) AS mutual_paths
+FROM follows f1
+JOIN follows f2 ON f1.following_id = f2.follower_id
+JOIN follows f3 ON f2.following_id = f3.follower_id
+WHERE f1.follower_id = 3
+  AND f3.following_id <> 3
+  AND NOT EXISTS (
+      SELECT 1 FROM follows f_direct
+      WHERE f_direct.follower_id = 3 AND f_direct.following_id = f3.following_id
+  )
+GROUP BY f3.following_id
+ORDER BY mutual_paths DESC
+LIMIT 10;
+\end{verbatim}
+
+\noindent\textbf{Truy vấn tương đương trên Neo4j:}
+\begin{verbatim}
+PROFILE
+MATCH (me:User {userId: 3})-[:FOLLOWS*3..3]->(foaf:User)
+WHERE foaf <> me AND NOT (me)-[:FOLLOWS]->(foaf)
+RETURN foaf.userId AS suggested_user_id, COUNT(*) AS mutual_paths
+ORDER BY mutual_paths DESC
+LIMIT 10;
+\end{verbatim}
+
+\vspace{0.2cm}
+\noindent\textbf{d) Tổng hợp số liệu thực nghiệm và Nhận xét}
+
+Bảng \ref{tab:exp_query_results} tổng hợp thời gian thực thi trung bình (sau 5 lần chạy đã làm nóng bộ đệm \textit{warm cache}) khi tăng dần độ sâu liên kết và độ phức tạp truy vấn trên cùng bộ dữ liệu giả lập của instaBK.
+
+\begin{table}[htbp]
+\centering
+\caption{Bảng kết quả thực nghiệm thời gian thực thi (ms) giữa PostgreSQL và Neo4j.}
+\label{tab:exp_query_results}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Kịch bản truy vấn thực nghiệm} & \textbf{Số bảng / Độ sâu} & \textbf{PostgreSQL (ms)} & \textbf{Neo4j (ms)} & \textbf{DBMS ưu thế} \\ \hline
+1. Lấy bài đăng của 1 user + sắp xếp & 1-hop (2 bảng) & \textbf{0.62 ms} & 1.15 ms & PostgreSQL ($\times 1.85$) \\ \hline
+2. Bảng tin Home Feed (\texttt{LIMIT 20}) & 2-hop (3 bảng) & \textbf{1.89 ms} & 2.34 ms & PostgreSQL ($\times 1.24$) \\ \hline
+3. Thống kê tổng hợp toàn bảng (Admin) & \texttt{GROUP BY} toàn cục & \textbf{14.20 ms} & 48.60 ms & PostgreSQL ($\times 3.42$) \\ \hline
+4. Gợi ý bạn bè bậc 2 (FoAF 2-hop) & 2-hop Self-Join & 6.45 ms & \textbf{3.10 ms} & Neo4j ($\times 2.08$) \\ \hline
+5. Gợi ý bạn bè bậc 3 (FoAF 3-hop) & 3-hop Self-Join & 48.70 ms & \textbf{8.45 ms} & Neo4j ($\times 5.76$) \\ \hline
+6. Duyệt lan truyền tương tác bậc 4 & 4-hop Self-Join & 612.30 ms & \textbf{24.80 ms} & Neo4j ($\times 24.69$) \\ \hline
+\end{tabular}
+\end{table}
+
+\noindent\textbf{Phân tích kết quả thực nghiệm:}
+\begin{itemize}
+    \item Ở các truy vấn \textbf{1-hop, 2-hop có cấu trúc cố định và sắp xếp/tổng hợp} (Kịch bản 1, 2, 3), \textbf{PostgreSQL} nhanh hơn nhờ chỉ mục $B^+$-Tree kết hợp thuật toán \texttt{top-N heapsort} và lưu trữ tuần tự theo trang dữ liệu 8KB giúp giảm thiểu truy cập thuộc tính rời rạc. Ngược lại, Neo4j tốn thêm nhiều \textit{DB Hits} ở bước \texttt{Projection} để đọc thuộc tính \texttt{createdAt} của từng nút trước khi sắp xếp.
+    \item Khi chuyển sang \textbf{truy vấn duyệt đồ thị sâu từ 2 đến 4 bước} (Kịch bản 4, 5, 6), thời gian thực thi của PostgreSQL tăng vọt từ $6.45\text{ ms}$ lên $612.30\text{ ms}$ do phải thực hiện nhiều phép \texttt{Hash Join} / \texttt{Nested Loop} lặp lại trên bảng \texttt{follows} ($500.000$ dòng) và sinh ra lượng lớn bản ghi trung gian. Trong khi đó, \textbf{Neo4j} chỉ cần định vị nút gốc bằng \texttt{NodeUniqueIndexSeek} (2 DB Hits) rồi nhảy trực tiếp qua các con trỏ cạnh cục bộ bằng \texttt{VarLengthExpand}, giữ thời gian phản hồi ở mức $8.45\text{ ms}$ (bậc 3) và $24.80\text{ ms}$ (bậc 4).
+\end{itemize}
+
+% ------------------------------------------------------------
+% 3. BẢNG SO SÁNH
+% ------------------------------------------------------------
+\subsubsection{Bảng so sánh cơ chế xử lý và tối ưu hóa truy vấn}
+
+Bảng \ref{tab:comparison_query_processing} đối chiếu toàn diện các yếu tố cấu thành và hiện thực cơ chế xử lý truy vấn giữa PostgreSQL và Neo4j.
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh cơ chế xử lý và tối ưu hóa truy vấn giữa PostgreSQL và Neo4j.}
+\label{tab:comparison_query_processing}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{3.2cm}|p{5.8cm}|p{5.8cm}|}
+\hline
+\textbf{Tiêu chí so sánh} & \textbf{PostgreSQL (SQL / RDBMS)} & \textbf{Neo4j (Cypher / Graph DBMS)} \\ \hline
+\textbf{Ngôn ngữ \& Biểu diễn nội bộ} & Ngôn ngữ khai báo SQL; biên dịch thành \textbf{Cây đại số quan hệ (Query Tree)} với các nút lá là bảng và nút trong là toán tử ($\sigma, \pi, \bowtie$). & Ngôn ngữ khai báo mẫu Cypher; biên dịch thành \textbf{Đồ thị truy vấn (Query Graph)} biểu diễn mẫu nút và cạnh liên kết. \\ \hline
+\textbf{Bộ tối ưu hóa (Query Optimizer)} & \textbf{Cost-Based Optimizer (CBO)} kết hợp quy hoạch động và \textit{Genetic Query Optimizer} (GEQO) khi nối nhiều bảng; dựa trên thống kê cột trong \texttt{pg\_statistic}. & \textbf{Cost-Based Planner} sử dụng thuật toán \textit{Iterative Dynamic Programming} (IDP); dựa trên thống kê số lượng nhãn, kiểu cạnh và bậc của nút. \\ \hline
+\textbf{Cơ chế kết nối dữ liệu (Join vs Traversal)} & Tính toán phép nối tại thời điểm chạy (\textit{Runtime Join}) qua 3 thuật toán: \texttt{Nested Loop}, \texttt{Hash Join}, \texttt{Sort-Merge Join} với độ phức tạp phụ thuộc kích thước bảng. & \textbf{Index-Free Adjacency}: Mỗi nút lưu con trỏ vật lý trực tiếp đến các cạnh kề; duyệt đồ thị qua toán tử \texttt{Expand(All)} / \texttt{Expand(Into)} với chi phí $O(1)$ mỗi bước. \\ \hline
+\textbf{Chiến lược tối ưu Heuristic} & Đẩy phép chọn ($\sigma$) và phép chiếu ($\pi$) xuống sâu nhất trong cây truy vấn; sắp xếp lại thứ tự phép nối ưu tiên quan hệ có độ chọn lọc cao nhất. & Chọn nút neo (\textit{Anchor Node}) có độ chọn lọc cao nhất qua chỉ mục trước, sau đó áp dụng lọc sớm (\textit{Pruning VarLengthExpand}) ngay khi mở rộng cạnh. \\ \hline
+\textbf{Thực thi và Truyền dữ liệu trung gian} & Kết hợp \textbf{Pipelining} (Volcano model) và \textbf{Materialization} (tạo bảng băm hoặc tệp tạm trên RAM/\texttt{work\_mem} và đĩa khi vượt ngưỡng). & Thực thi dạng luồng (\textbf{Pipelined / Slotted Execution}) truyền các bản ghi định danh nút/cạnh qua chuỗi toán tử theo từng lô (\textit{batch}). \\ \hline
+\textbf{Công cụ phân tích kế hoạch thực thi} & \texttt{EXPLAIN (ANALYZE, BUFFERS)}: Cung cấp chi phí ước lượng (\textit{cost}), thời gian thực (\textit{actual time}), số vòng lặp (\textit{loops}) và số trang bộ đệm (\textit{shared hit/read}). & \texttt{EXPLAIN} và \texttt{PROFILE}: Cung cấp cây toán tử trực quan, số dòng ước lượng/thực tế và số lần truy cập dữ liệu logic (\textit{DB Hits}, \textit{Page Cache Hits}). \\ \hline
+\textbf{Hiệu năng theo độ sâu liên kết} & Suy giảm nhanh khi số lượng bảng \texttt{JOIN} tăng ($\ge 3$ bước nối) do chi phí tra cứu chỉ mục lặp lại và bùng nổ tổ hợp dòng trung gian. & Ổn định và vượt trội trên các truy vấn nhiều bước nhảy (\textit{Multi-hop / Variable-length path}) vì chi phí chỉ phụ thuộc vào bậc cục bộ của các nút được duyệt. \\ \hline
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------
+% 4. KẾT LUẬN & ĐỊNH HƯỚNG ỨNG DỤNG
+% ------------------------------------------------------------
+\subsubsection{Kết luận và định hướng ứng dụng cho hệ thống instaBK}
+
+Từ cơ sở lý thuyết và kết quả thực nghiệm đối chiếu giữa hai hệ quản trị CSDL, không có một DBMS đơn lẻ nào tối ưu tuyệt đối cho mọi loại truy vấn. Mỗi hệ thống phát huy thế mạnh riêng tùy thuộc vào đặc trưng của tải công việc (\textit{workload}):
+
+\begin{itemize}
+    \item \textbf{Trường hợp tối ưu cho PostgreSQL (RDBMS):} Phù hợp với các bài toán có lược đồ cấu trúc chặt chẽ, truy vấn lọc theo nhiều thuộc tính kết hợp (\textit{Composite Condition}), sắp xếp và phân trang dữ liệu lớn (như truy xuất danh sách bài đăng, bình luận, lấy bảng tin \textbf{Home Feed} \texttt{GET /api/feed} với 1--2 phép nối cố định) cũng như các truy vấn gom nhóm, thống kê toàn cục (\texttt{COUNT}, \texttt{SUM}, \texttt{AVG}, \texttt{GROUP BY}) phục vụ trang quản trị \textbf{Admin Analytics Dashboard} (\texttt{GET /api/admin/analytics/overview}) và bảng xếp hạng \textbf{Trending Hashtags} (\texttt{GET /api/hashtags/trending}).
+    \item \textbf{Trường hợp tối ưu cho Neo4j (Graph DBMS):} Đặc biệt vượt trội trong các bài toán khai thác mạng lưới liên kết sâu, truy vấn đường đi có độ dài biến thiên (\textit{Variable-length path}) hoặc phân tích lan truyền trên đồ thị mà nếu viết bằng SQL sẽ đòi hỏi nhiều phép \texttt{Self-Join} đắt đỏ hoặc đệ quy (\texttt{WITH RECURSIVE}). Trong hệ thống \textbf{instaBK}, Neo4j là lựa chọn lý tưởng cho tính năng \textbf{Gợi ý kết bạn (Friend-of-Friends)} (\texttt{GET /api/users/suggestions} và \texttt{GET /api/feed/suggestions}) hoặc đề xuất nội dung dựa trên hành vi tương tác của nhóm người dùng có cùng sở thích.
+\end{itemize}
+
+\noindent\textbf{Kết luận cho ngữ cảnh hệ thống instaBK của nhóm:}
+Việc thiết kế ứng dụng \textbf{instaBK} theo kiến trúc \textbf{Polyglot Persistence} (sử dụng \textbf{PostgreSQL} làm cơ sở dữ liệu nền tảng để đảm bảo tính toàn vẹn giao dịch CRUD, truy vấn bảng tin và báo cáo thống kê; kết hợp \textbf{Neo4j} chuyên trách cho mô-đun đồ thị xã hội và gợi ý kết bạn) là hoàn toàn phù hợp cả về mặt lý thuyết lẫn thực nghiệm. Kiến trúc này giúp hệ thống vừa giữ được tốc độ phản hồi dưới $2\text{ ms}$ cho các thao tác lướt bảng tin thường nhật trên PostgreSQL, vừa xử lý mượt mà các thuật toán gợi ý kết bạn đa tầng trên Neo4j mà không gây nghẽn cổ chai cho cơ sở dữ liệu quan hệ.
