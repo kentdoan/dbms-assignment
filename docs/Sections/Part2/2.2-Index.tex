@@ -6,7 +6,7 @@
 \subsection{Chuyên đề 2: Chỉ mục (Index)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Thành viên 2 - Trần Lê Minh}
 
-\paragraph{Khái niệm chung.}
+\noindent\textbf{Khái niệm chung.}
 Chỉ mục (index) là một cấu trúc dữ liệu phụ (auxiliary file) được xây dựng trên một hoặc nhiều thuộc tính của bảng, giúp hệ quản trị tìm đến bản ghi cần thiết mà không phải quét toàn bộ file dữ liệu. Có thể hình dung index giống phần mục lục ở cuối sách: thay vì lật từng trang, ta tra từ khóa trong mục lục để biết số trang cần mở. Mỗi index thường là một tập các mục $\langle$giá trị khóa, con trỏ$\rangle$ được sắp xếp theo giá trị khóa, và được gọi là một \textit{access path} (đường truy cập) trên thuộc tính đó.
 
 Theo bài giảng, chỉ mục một mức (single-level index) có thể được phân loại theo hai góc nhìn:
@@ -23,12 +23,14 @@ Các phần dưới đây trình bày cách hai hệ quản trị trong đề t�
 \subsubsection{Cơ chế Chỉ mục trong PostgreSQL (B-Tree, GIN, GiST)}
 % ------------------------------------------------------------
 
-\paragraph{Tổ chức lưu trữ và vai trò của index.}
+\subsubsubsection{Tổ chức lưu trữ và vai trò của index}
+
 PostgreSQL lưu dữ liệu của mỗi bảng trong một \textit{heap file} gồm các trang (page) có kích thước mặc định 8\,KB, và các dòng trong heap không được sắp xếp theo khóa nào. Mỗi dòng được định danh bằng \texttt{ctid} (TID), là cặp (số hiệu block, vị trí trong block), đóng vai trò như \textit{record pointer} trong bài giảng. Mọi index trong PostgreSQL đều là một file riêng, ánh xạ giá trị khóa sang TID. Vì heap không có thứ tự, xét theo cách phân loại ở trên thì hầu hết index trong PostgreSQL thuộc dạng \textit{secondary index} và là \textit{dense index}. PostgreSQL cũng không duy trì clustered index như SQL Server: lệnh \texttt{CLUSTER} chỉ sắp xếp lại bảng theo một index tại thời điểm chạy, các dòng được chèn sau đó không được giữ đúng thứ tự.
 
 PostgreSQL tự động tạo index cho các ràng buộc \texttt{PRIMARY KEY} và \texttt{UNIQUE}. Trong lược đồ của nhóm, các cột như \texttt{users.username}, \texttt{accounts.email} hay khóa chính ghép \texttt{(follower\_id, followee\_id)} của bảng \texttt{follows} đều đã có sẵn index nhờ cơ chế này. Với các cột khác, người thiết kế phải tự tạo bằng lệnh \texttt{CREATE INDEX}. Hệ thống hỗ trợ sáu loại index: B-tree (mặc định), Hash, GiST, SP-GiST, GIN và BRIN. Phần này tập trung vào ba loại quan trọng nhất là B-tree, GIN và GiST.
 
-\paragraph{B-tree.}
+\subsubsubsection{B-tree}
+
 Đây là loại index được dùng khi viết \texttt{CREATE INDEX} mà không chỉ định \texttt{USING}. Dù mang tên B-tree, cấu trúc thực tế của PostgreSQL gần với B\textsuperscript{+}-tree trong bài giảng: các cặp (khóa, TID) nằm ở trang lá, trang trong (internal page) chỉ chứa khóa phân tách và con trỏ xuống trang con, và các trang cùng mức được liên kết với trang anh em bên trái và bên phải. Hiện thực này dựa trên thuật toán của Lehman và Yao, cho phép nhiều tiến trình đọc và ghi đồng thời mà không cần khóa cả cây.
 
 Do mỗi node là một trang 8\,KB nên fan-out của B-tree rất lớn. Ước lượng thô với khóa kiểu \texttt{INT} (cột \texttt{id SERIAL} trong lược đồ, 4 byte): sau khi cộng header của tuple, phần đệm căn lề 8 byte và con trỏ dòng, mỗi mục trong index tốn khoảng 20 byte, nên một trang chứa được khoảng 400 mục. Khi đó cây 3 mức đã chứa được cỡ $400^3 = 64$ triệu khóa, nghĩa là tìm một dòng trong bảng hàng chục triệu dòng chỉ cần khoảng 3--4 lần đọc trang index và 1 lần đọc heap.
@@ -88,7 +90,8 @@ LIMIT 20;
 \end{verbatim}
 Index này vừa lọc theo \texttt{user\_id}, vừa trả sẵn thứ tự theo thời gian nên câu truy vấn không cần thêm bước sắp xếp.
 
-\paragraph{GIN (Generalized Inverted Index).}
+\subsubsubsection{GIN (Generalized Inverted Index)}
+
 B-tree xem mỗi giá trị của cột là một khóa nguyên khối, nên không phù hợp khi cột chứa giá trị \textit{phức hợp} như mảng (array), tài liệu \texttt{jsonb} hoặc văn bản cần tìm kiếm toàn văn (\textit{full-text search}). GIN giải quyết vấn đề này bằng ý tưởng \textit{inverted index} (chỉ mục ngược) của các công cụ tìm kiếm: tách mỗi giá trị thành nhiều phần tử (element), rồi với mỗi phần tử lưu danh sách các dòng chứa nó. Bên trong, GIN gồm một B-tree trên các phần tử; mỗi phần tử trỏ tới một \textit{posting list} (danh sách TID ngắn) hoặc một \textit{posting tree} (một B-tree chứa TID khi danh sách quá dài). Cấu trúc này rất giống ``option 3'' của secondary index trên trường không khóa trong bài giảng: mỗi giá trị khóa có một mục, cộng thêm một mức gián tiếp (\textit{indirection}) để chứa nhiều con trỏ.
 
 GIN hỗ trợ các toán tử như \texttt{@>} (chứa), \texttt{<@} (được chứa), \texttt{\&\&} (có phần tử chung) cho mảng; \texttt{?} và \texttt{@>} cho \texttt{jsonb}; \texttt{@@} cho full-text search. Lược đồ của nhóm không có cột mảng hay \texttt{jsonb} (hashtag đã được chuẩn hóa thành hai bảng \texttt{hashtags} và \texttt{tagged\_with}), nên GIN phù hợp nhất cho các chức năng tìm kiếm văn bản: tìm bài viết theo từ khóa trong \texttt{caption} và tìm người dùng theo một phần họ tên.
@@ -110,7 +113,8 @@ Cấu hình \texttt{simple} được dùng vì PostgreSQL chưa có sẵn cấu 
 
 Đánh đổi của GIN là \textbf{tìm kiếm nhanh nhưng cập nhật chậm}, vì chèn một dòng có thể phải cập nhật nhiều phần tử trong index. Để giảm chi phí này, GIN mặc định bật tùy chọn \texttt{fastupdate}: các mục mới được ghi tạm vào một \textit{pending list} và chỉ được gộp vào cấu trúc chính sau đó (khi \texttt{VACUUM} chạy hoặc khi danh sách đầy). Do đó GIN phù hợp với dữ liệu đọc nhiều, ghi ít.
 
-\paragraph{GiST (Generalized Search Tree).}
+\subsubsubsection{GiST (Generalized Search Tree)}
+
 GiST không phải một cấu trúc cụ thể mà là một \textit{framework} để xây dựng các cây tìm kiếm cân bằng cho những kiểu dữ liệu không có thứ tự tuyến tính rõ ràng, như dữ liệu hình học (điểm, đa giác), kiểu khoảng (range type) hay dữ liệu bản đồ của PostGIS. Mỗi node trong GiST lưu một ``vùng bao'' mô tả toàn bộ các phần tử trong cây con, ví dụ hình chữ nhật bao (\textit{bounding box}) như trong R-tree. Khác với B-tree, vùng của các node anh em có thể chồng lấn nhau, nên khi tìm kiếm có thể phải đi xuống nhiều nhánh. Người phát triển kiểu dữ liệu chỉ cần cài đặt một vài hàm (ví dụ hàm kiểm tra một vùng có thể chứa kết quả hay không, hàm chọn cách tách node), còn việc quản lý cây, chèn, tách node và xử lý đồng thời do PostgreSQL đảm nhiệm.
 
 GiST hỗ trợ các toán tử như \texttt{\&\&} (chồng lấn), \texttt{@>} (chứa), \texttt{<<} (nằm hoàn toàn bên trái), và đặc biệt là tìm \textit{k láng giềng gần nhất} (\textit{k-nearest neighbor}) bằng toán tử khoảng cách \texttt{<->} trong \texttt{ORDER BY}. GiST cũng được dùng để cài đặt \textit{exclusion constraint}, ví dụ không cho phép hai lịch đặt phòng bị trùng thời gian. Lược đồ của nhóm không có dữ liệu không gian hay kiểu khoảng, nhưng GiST vẫn có ích khi kết hợp với \texttt{pg\_trgm} để tìm các \texttt{username} gần giống nhất với chuỗi người dùng nhập vào (hữu ích khi gõ sai chính tả):
@@ -125,7 +129,8 @@ LIMIT 5;
 \end{verbatim}
 So với GIN, GiST thường nhỏ hơn và cập nhật nhanh hơn nhưng tìm kiếm có thể chậm hơn do phải duyệt nhiều nhánh. Bù lại, GiST trigram hỗ trợ sắp xếp theo khoảng cách \texttt{<->} để lấy $k$ kết quả gần nhất, điều mà GIN trigram không làm được. Với full-text search, tài liệu PostgreSQL khuyến nghị dùng GIN cho dữ liệu ít thay đổi.
 
-\paragraph{Các loại index và tính năng khác.}
+\subsubsubsection{Các loại index và tính năng khác}
+
 \begin{itemize}
   \item \textbf{Hash:} chỉ hỗ trợ phép so sánh bằng (\texttt{=}), không hỗ trợ truy vấn khoảng hay sắp xếp. Trong thực tế B-tree thường vẫn được ưu tiên vì linh hoạt hơn.
   \item \textbf{BRIN (Block Range Index):} chỉ lưu giá trị nhỏ nhất và lớn nhất cho mỗi dải block liên tiếp nên kích thước rất nhỏ. Đây là một dạng \textit{sparse index}, hiệu quả khi thứ tự vật lý của dữ liệu tương quan với giá trị cột, ví dụ cột \texttt{posts.created\_at} khi bài viết chủ yếu được chèn thêm theo thời gian.
@@ -134,7 +139,8 @@ So với GIN, GiST thường nhỏ hơn và cập nhật nhanh hơn nhưng tìm 
   \item \textbf{Expression index:} index trên kết quả của một biểu thức, tương ứng với \textit{function-based index} của Oracle trong bài giảng, ví dụ \texttt{CREATE INDEX ... ON users (lower(username));} để tìm tên đăng nhập không phân biệt hoa thường.
 \end{itemize}
 
-\paragraph{Cách index được sử dụng và chi phí.}
+\subsubsubsection{Cách index được sử dụng và chi phí}
+
 Việc có dùng index hay không do bộ tối ưu truy vấn (\textit{query planner}) quyết định dựa trên thống kê dữ liệu. Có thể kiểm tra bằng \texttt{EXPLAIN} hoặc \texttt{EXPLAIN ANALYZE}, với các kiểu quét thường gặp:
 \begin{itemize}
   \item \textit{Seq Scan}: quét toàn bộ bảng.
@@ -148,7 +154,8 @@ Index không miễn phí: mỗi lệnh \texttt{INSERT}, \texttt{UPDATE}, \texttt
 \subsubsection{Cơ chế Chỉ mục trong Neo4j và Tính chất Index-free Adjacency}
 % ------------------------------------------------------------
 
-\paragraph{Mô hình và cách lưu trữ.}
+\subsubsubsection{Mô hình và cách lưu trữ}
+
 Neo4j là hệ quản trị cơ sở dữ liệu đồ thị theo mô hình \textit{labeled property graph}. Dữ liệu gồm các \textit{node} có \textit{label}, các \textit{relationship} có hướng và có kiểu, và cả node lẫn relationship đều có thể mang các \textit{property} dạng key--value. Trong hệ thống của nhóm, script khởi tạo \texttt{neo4j-init.cypher} tạo các node \texttt{:User}, \texttt{:Post}, \texttt{:Hashtag} và các relationship \texttt{FOLLOWS}, \texttt{POSTED}, \texttt{LIKES}, \texttt{TAGGED\_WITH}. Phần trình bày về chỉ mục dưới đây tập trung vào mạng lưới theo dõi, là phần phục vụ truy vấn gợi ý: mỗi người dùng là một node \texttt{:User} với thuộc tính \texttt{userId} (tương ứng với \texttt{users.id} trong PostgreSQL) và \texttt{username}, còn quan hệ theo dõi là relationship có hướng \texttt{(:User)-[:FOLLOWS]->(:User)}. Như vậy, thay vì lưu thành các dòng trong bảng trung gian \texttt{follows} như PostgreSQL, quan hệ theo dõi được lưu trực tiếp thành relationship giữa hai node.
 
 Neo4j là một \textit{native graph database}, nghĩa là tầng lưu trữ được thiết kế riêng cho đồ thị thay vì chạy trên một hệ quan hệ hay key--value store có sẵn. Trong định dạng lưu trữ truyền thống của Neo4j, node, relationship và property được lưu trong các file riêng (\textit{store file}) gồm các bản ghi có kích thước cố định. Nhờ kích thước cố định, vị trí của một bản ghi trên đĩa được tính trực tiếp từ ID của nó ($\text{offset} = \text{ID} \times \text{kích thước bản ghi}$) mà không cần tra cứu thêm. Trong đó:
@@ -157,7 +164,8 @@ Neo4j là một \textit{native graph database}, nghĩa là tầng lưu trữ đ�
   \item Bản ghi \textbf{relationship} lưu ID của node đầu và node cuối, kiểu relationship, và các con trỏ tới relationship trước/sau trong chuỗi relationship của \textit{từng} node đầu mút. Như vậy, các relationship của một node tạo thành một danh sách liên kết đôi (\textit{doubly linked list}).
 \end{itemize}
 
-\paragraph{Tính chất Index-free Adjacency.}
+\subsubsubsection{Tính chất Index-free Adjacency}
+
 \textit{Index-free adjacency} nghĩa là mỗi node tự ``biết'' các node kề với nó thông qua con trỏ vật lý. Khi đi từ một node sang các node láng giềng, Neo4j không cần tra cứu index toàn cục nào: nó chỉ đọc bản ghi node, lấy con trỏ tới relationship đầu tiên rồi lần theo chuỗi liên kết (\textit{pointer chasing}). Mỗi bước nhảy (\textit{hop}) có chi phí xấp xỉ $O(1)$, và tổng chi phí duyệt tỉ lệ với \textbf{số relationship thực sự được duyệt}, không phụ thuộc vào kích thước toàn bộ đồ thị.
 
 So sánh với cơ sở dữ liệu quan hệ: để tìm những người mà một người dùng đang theo dõi, PostgreSQL phải JOIN bảng \texttt{users} với bảng \texttt{follows}; dù có B-tree index, mỗi lần JOIN vẫn là một lần tra index với chi phí $O(\log n)$, trong đó $n$ là kích thước bảng. Khi bảng lớn lên, mỗi bước JOIN đều chậm đi, và với truy vấn nhiều bước (người mà người tôi theo dõi đang theo dõi, \ldots) thì chi phí cùng kết quả trung gian tăng rất nhanh. Trong Neo4j, quan hệ có thể xem như đã được ``JOIN sẵn'' tại thời điểm ghi dữ liệu, nên chi phí được dồn về lúc ghi và việc đọc theo quan hệ trở nên rẻ.
@@ -188,7 +196,8 @@ Hình~\ref{fig:neo4j-adjacency} minh họa cách một truy vấn kết hợp in
 \label{fig:neo4j-adjacency}
 \end{figure}
 
-\paragraph{Vai trò của index trong Neo4j.}
+\subsubsubsection{Vai trò của index trong Neo4j}
+
 Index-free adjacency không có nghĩa là Neo4j không cần index. Một truy vấn Cypher thường gồm hai giai đoạn: (1) tìm \textit{node xuất phát} (\textit{anchor node}), ví dụ người dùng có \texttt{userId} cho trước; (2) duyệt đồ thị từ node đó. Giai đoạn (2) dùng con trỏ, còn giai đoạn (1) là bài toán tra cứu theo giá trị thuộc tính, giống hệt trong cơ sở dữ liệu quan hệ, và cần index. Nếu không có index phù hợp, Neo4j phải quét toàn bộ node mang label tương ứng (\textit{NodeByLabelScan}), hoặc tệ hơn là toàn bộ node trong cơ sở dữ liệu (\textit{AllNodesScan}). Nói ngắn gọn: \textbf{index dùng để tìm điểm bắt đầu, con trỏ dùng để đi tiếp}.
 
 Index trong Neo4j được tạo và xóa bằng Cypher, có thể đặt trên cả node lẫn relationship, và được query planner tự động chọn khi phù hợp nên người viết truy vấn không cần chỉ định. Neo4j 5 chia index thành hai nhóm.
@@ -208,7 +217,8 @@ Index trong Neo4j được tạo và xóa bằng Cypher, có thể đặt trên 
 \end{itemize}
 Ngoài ra, khi tạo ràng buộc duy nhất (\textit{uniqueness constraint}), Neo4j tự tạo một range index đi kèm, tương tự cách PostgreSQL tạo index cho ràng buộc \texttt{UNIQUE}.
 
-\paragraph{Ví dụ.}
+\subsubsubsection{Ví dụ}
+
 Script khởi tạo Neo4j của nhóm tạo ràng buộc duy nhất \texttt{user\_id\_unique} trên \texttt{userId}; ràng buộc này kéo theo một range index dùng để tìm node xuất phát. Nếu cần tìm người dùng theo tên đăng nhập, có thể tạo thêm một range index trên \texttt{username}:
 \begin{verbatim}
 // Uniqueness constraint on userId (backed by a range index)
@@ -232,10 +242,10 @@ Khi chạy truy vấn cuối với \texttt{PROFILE}, kế hoạch thực thi s�
 \subsubsection{Thực nghiệm: Hiệu quả của chỉ mục trên PostgreSQL và Neo4j}
 % ------------------------------------------------------------
 
-\paragraph{Mục tiêu.}
+\noindent\textbf{Mục tiêu.}
 Thực nghiệm kiểm chứng ba nhận định ở các phần trên: (1) index giúp tìm bản ghi theo giá trị thuộc tính nhanh hơn nhiều so với quét toàn bộ, ở cả PostgreSQL lẫn Neo4j; (2) PostgreSQL không tự tạo index cho cột khóa ngoại, nên truy vấn theo \texttt{follows.followee\_id} cần index tạo thủ công; (3) so sánh chi phí của phép JOIN có index trong PostgreSQL với cơ chế index-free adjacency của Neo4j khi duyệt quan hệ theo dõi qua 2--3 bước.
 
-\paragraph{Môi trường.}
+\noindent\textbf{Môi trường.}
 Hai hệ quản trị chạy trong Docker trên cùng một máy, dùng đúng phiên bản image trong \texttt{docker-compose.yml} của nhóm (Bảng~\ref{tab:index-exp-env}). Chương trình đo viết bằng Python, chạy trong một container cùng mạng Docker và kết nối tới hai hệ quản trị qua driver chính thức.
 
 \begin{table}[H]
@@ -257,7 +267,7 @@ Chương trình đo & Python 3.12, driver \texttt{psycopg} 3.2 và \texttt{neo4j
 \end{tabular}
 \end{table}
 
-\paragraph{Dữ liệu.}
+\noindent\textbf{Dữ liệu.}
 Bộ dữ liệu mô phỏng mạng theo dõi gồm \textbf{100\,000 người dùng} và \textbf{1\,994\,797 quan hệ theo dõi}, được sinh với seed cố định nên có thể tạo lại y hệt. Mỗi người theo dõi từ 5 đến 35 người (trung bình khoảng 20). Người được theo dõi được chọn theo phân phối Zipf (trọng số tỉ lệ với $1/\text{hạng}^{0.8}$), nên giống mạng xã hội thật: phần lớn tài khoản có ít người theo dõi, còn tài khoản nổi tiếng nhất có 34\,454 người theo dõi. Cùng một file CSV được nạp vào cả hai hệ quản trị:
 \begin{itemize}
   \item \textbf{PostgreSQL:} bảng \texttt{users(id, username)} và \texttt{follows(follower\_id, followee\_id)} với khóa chính ghép \texttt{(follower\_id, followee\_id)} và hai khóa ngoại, giống lược đồ của nhóm. Riêng ràng buộc \texttt{UNIQUE} trên \texttt{username} được bỏ đi để đo được trường hợp chưa có index trên cột này.
@@ -265,7 +275,7 @@ Bộ dữ liệu mô phỏng mạng theo dõi gồm \textbf{100\,000 người d�
 \end{itemize}
 Thời gian nạp dữ liệu là 2.6\,giây với PostgreSQL (lệnh \texttt{COPY}, tạo khóa chính và khóa ngoại) và 43.5\,giây với Neo4j (\texttt{LOAD CSV}, mỗi relationship phải tìm hai node đầu mút rồi nối con trỏ). Chênh lệch này phù hợp với nhận định ở trên: Neo4j trả chi phí ``nối sẵn'' quan hệ ngay tại thời điểm ghi.
 
-\paragraph{Phương pháp đo.}
+\noindent\textbf{Phương pháp đo.}
 Mỗi hệ quản trị được đo ở hai giai đoạn:
 \begin{itemize}
   \item \textbf{Phase A (chưa có index phụ):} chỉ có index đi kèm khóa chính và ràng buộc duy nhất.
@@ -307,7 +317,21 @@ MATCH (:User {userId: $p})-[:FOLLOWS]->()-[:FOLLOWS]->()-[:FOLLOWS]->(x:User)
 RETURN count(DISTINCT x) AS reach
 \end{verbatim}
 
-\paragraph{Kết quả.}
+Các lệnh tạo index ở Phase B và lệnh xem kế hoạch thực thi (cũng là các lệnh dùng khi demo):
+\begin{verbatim}
+-- PostgreSQL
+CREATE INDEX idx_users_username   ON users (username);
+CREATE INDEX idx_follows_followee ON follows (followee_id);
+EXPLAIN (ANALYZE, BUFFERS) SELECT id FROM users WHERE username = 'user_000123';
+\end{verbatim}
+\begin{verbatim}
+// Neo4j
+CREATE INDEX user_username IF NOT EXISTS FOR (u:User) ON (u.username);
+PROFILE MATCH (u:User {username: 'user_000123'}) RETURN u.userId AS id;
+\end{verbatim}
+
+\subsubsubsection{Kết quả}
+
 Bảng~\ref{tab:index-exp-result} và Hình~\ref{fig:index-exp-summary} trình bày thời gian đo được. Bảng~\ref{tab:index-exp-cost} cho biết chi phí tạo index.
 
 \begin{table}[H]
@@ -353,7 +377,8 @@ Neo4j & \texttt{user\_username} (100\,000 node) & 675.1\,ms & -- \\
 \label{fig:index-exp-summary}
 \end{figure}
 
-\paragraph{Phân tích Q1: tìm theo thuộc tính.}
+\subsubsubsection{Phân tích Q1: tìm theo thuộc tính}
+
 Đây là trường hợp index phát huy tác dụng rõ nhất ở cả hai hệ quản trị. Ở PostgreSQL (Hình~\ref{fig:index-exp-pg-q1}), khi chưa có index planner phải dùng \textit{Seq Scan}, đọc 541 trang và loại 99\,999 dòng để lấy 1 dòng (6.0\,ms). Sau khi tạo B-tree, planner chuyển sang \textit{Index Scan} chỉ đọc 4 trang (0.08\,ms), nhanh hơn khoảng 77 lần theo thời gian thực thi phía server. Ở Neo4j (Hình~\ref{fig:index-exp-neo-q1a} và~\ref{fig:index-exp-neo-q1b}), khi chưa có index thì toán tử \textit{NodeByLabelScan} duyệt cả 100\,000 node \texttt{:User} với 200\,002 lần truy cập (db hits); sau khi có range index, toán tử \textit{NodeIndexSeek} chỉ cần 3 db hits. Kết quả này xác nhận cả hai hệ quản trị đều cần index để tìm điểm bắt đầu theo giá trị thuộc tính.
 
 \begin{figure}[H]
@@ -377,7 +402,8 @@ Neo4j & \texttt{user\_username} (100\,000 node) & 675.1\,ms & -- \\
 \label{fig:index-exp-neo-q1b}
 \end{figure}
 
-\paragraph{Phân tích Q2: khóa ngoại không có index và độ chọn lọc thấp.}
+\subsubsubsection{Phân tích Q2: khóa ngoại không có index và độ chọn lọc thấp}
+
 Lược đồ của nhóm chỉ có khóa chính \texttt{(follower\_id, followee\_id)}, nên theo quy tắc \textit{leftmost prefix} index này không dùng được khi lọc theo \texttt{followee\_id}. Ở Phase A, PostgreSQL phải quét song song toàn bảng (\textit{Parallel Seq Scan}, 8\,827 trang, 54.9\,ms; Hình~\ref{fig:index-exp-pg-q2}). Sau khi tạo \texttt{idx\_follows\_followee}, planner dùng \textit{Bitmap Index Scan}: phần index chỉ đọc 32 trang, nhưng phần \textit{Bitmap Heap Scan} vẫn phải đọc 8\,764 trang heap, gần bằng toàn bộ bảng. Nguyên nhân là 34\,454 người theo dõi của tài khoản này nằm rải rác trên hầu hết các trang dữ liệu. Vì vậy truy vấn chỉ nhanh hơn khoảng 4 lần, thấp hơn nhiều so với Q1. Đây là minh họa cho nhận định index kém hiệu quả khi truy vấn trả về nhiều dòng (độ chọn lọc thấp).
 
 Với Neo4j, thời gian Q2 gần như không đổi giữa hai giai đoạn (251 và 253\,ms), vì truy vấn không cần index phụ: node xuất phát được tìm qua ràng buộc duy nhất trên \texttt{userId}, sau đó toán tử \textit{Expand(All)} lần theo các relationship đi vào node đó. Thời gian đo được của Neo4j ở Q2 cao hơn PostgreSQL nhiều, nhưng cần lưu ý rằng truy vấn này trả về 34\,454 dòng và thời gian được đo ở phía chương trình, nên bao gồm cả chi phí truyền và giải mã từng dòng qua giao thức Bolt và driver Python. p95 lên tới khoảng 815\,ms cũng cho thấy độ dao động lớn. Do đó số liệu này không đủ để kết luận engine của Neo4j chậm hơn PostgreSQL bấy nhiêu lần ở bước duyệt quan hệ.
@@ -389,7 +415,8 @@ Với Neo4j, thời gian Q2 gần như không đổi giữa hai giai đoạn (25
 \label{fig:index-exp-pg-q2}
 \end{figure}
 
-\paragraph{Phân tích Q3 và Q4: duyệt quan hệ nhiều bước.}
+\subsubsubsection{Phân tích Q3 và Q4: duyệt quan hệ nhiều bước}
+
 Hai truy vấn này không phụ thuộc vào index được tạo thêm ở Phase B, nên kế hoạch thực thi của mỗi hệ quản trị giống hệt nhau ở hai giai đoạn. Thời gian của Neo4j giảm nhẹ ở Phase B (6.9 xuống 4.4\,ms ở Q3) là do bộ nhớ đệm đã được làm nóng sau Phase A, không phải do index.
 
 Điểm đáng chú ý là hai hệ quản trị xử lý \textbf{cùng một khối lượng dữ liệu trung gian}. Với Q3 cho người dùng 42 (Hình~\ref{fig:index-exp-pg-q3} và~\ref{fig:index-exp-neo-q3}), cả hai đều đi qua 18 người được theo dõi, mở rộng ra 313 cặp ở bước thứ hai, còn 311 cặp sau khi loại những người đã theo dõi và gom thành 293 người được gợi ý. Với Q4, cả hai đều đi qua 29, 567 rồi 11\,232 phần tử ở ba bước. Khác biệt nằm ở cơ chế:
@@ -414,7 +441,7 @@ Hai truy vấn này không phụ thuộc vào index được tạo thêm ở Pha
 
 Trên bộ dữ liệu này, PostgreSQL nhanh hơn Neo4j ở cả Q3 (0.72 so với 4.36\,ms) và Q4 (3.25 so với 7.05\,ms). Có hai lý do chính. Thứ nhất, toàn bộ dữ liệu và index nằm gọn trong bộ nhớ đệm, B-tree chỉ cao 3 mức nên mỗi lần tra index rất rẻ, và chi phí $O(\log n)$ chưa bộc lộ. Thứ hai, Neo4j có chi phí cố định cho mỗi truy vấn khá lớn so với khối lượng công việc: ở Q1 Phase B, truy vấn chỉ tốn 3 db hits nhưng vẫn mất khoảng 3\,ms, trong khi PostgreSQL cần 0.23\,ms.
 
-\paragraph{Hạn chế của thực nghiệm.}
+\noindent\textbf{Hạn chế của thực nghiệm.}
 Thực nghiệm chỉ dùng một kích thước dữ liệu (100\,000 node, khoảng 2 triệu quan hệ), độ sâu duyệt tối đa 3 bước, và dữ liệu luôn nằm gọn trong bộ nhớ. Vì vậy thực nghiệm chưa kiểm chứng được ưu điểm chính của index-free adjacency là chi phí mỗi bước không tăng theo kích thước đồ thị. Muốn kiểm chứng điều này cần đo ở nhiều kích thước dữ liệu khác nhau, với độ sâu lớn hơn hoặc truy vấn độ dài thay đổi. Ngoài ra, thời gian được đo ở phía chương trình nên bao gồm chi phí của driver và giao thức, ảnh hưởng rõ nhất ở các truy vấn trả về nhiều dòng như Q2.
 
 % ------------------------------------------------------------
@@ -455,13 +482,16 @@ Thế mạnh & Lọc, sắp xếp, thống kê, tổng hợp trên tập dữ li
 \end{tabular}
 \end{table}
 
-\paragraph{Phân tích qua bài toán mạng xã hội.}
+\subsubsubsection{Phân tích qua bài toán mạng xã hội}
+
 Xét truy vấn ``tìm những người dùng cách $k$ bước theo quan hệ theo dõi'' (người tôi theo dõi, người mà họ theo dõi, \ldots). Trong PostgreSQL, quan hệ này được lưu trong bảng \texttt{follows(follower\_id, followee\_id)}; khóa chính ghép bắt đầu bằng \texttt{follower\_id} nên mỗi bước có thể tra B-tree. Tuy vậy, mỗi mức độ sâu cần thêm một phép self-JOIN (hoặc một vòng lặp của \texttt{WITH RECURSIVE}), và với mỗi người ở mức trước, hệ thống lại tra B-tree một lần. Nếu mỗi người theo dõi trung bình $d$ người thì số lần tra index tăng theo cỡ $d^k$, mỗi lần có chi phí $O(\log n)$. Trong Neo4j, chỉ cần một lần tra index để tìm người dùng ban đầu, sau đó toàn bộ việc mở rộng là lần theo con trỏ của relationship \texttt{:FOLLOWS}. Số node được duyệt vẫn tăng theo cỡ $d^k$, nhưng mỗi bước rẻ hơn và không chậm đi khi tổng số người dùng tăng lên. Về lý thuyết, đây là lý do các truy vấn đi qua nhiều bước quan hệ là thế mạnh của cơ sở dữ liệu đồ thị. Tuy nhiên, thực nghiệm ở mục trên cho thấy khi dữ liệu ở quy mô vừa phải và nằm gọn trong bộ nhớ, PostgreSQL với B-tree phù hợp vẫn xử lý truy vấn 2--3 bước nhanh hơn Neo4j. Ưu thế của Neo4j chỉ có cơ sở xuất hiện khi đồ thị lớn hơn nhiều hoặc độ sâu duyệt tăng lên.
 
-\paragraph{Hạn chế của mỗi bên.}
+\subsubsubsection{Hạn chế của mỗi bên}
+
 Index-free adjacency chỉ có lợi cho các truy vấn \textit{cục bộ}, tức là bắt đầu từ một vài node rồi đi theo quan hệ. Với các truy vấn \textit{toàn cục} như ``đếm số bài viết theo từng tháng'' hay ``tính trung bình lượt thích của mọi bài viết'', Neo4j vẫn phải quét rất nhiều node, trong khi PostgreSQL với B-tree, BRIN và bộ tối ưu truy vấn lâu năm thường xử lý tốt hơn. Neo4j cũng gặp khó với \textit{supernode}: một node có rất nhiều relationship (ví dụ tài khoản người nổi tiếng có hàng triệu người theo dõi) khiến chuỗi relationship rất dài, làm chậm mọi truy vấn đi qua node đó. Ngược lại, điểm yếu của PostgreSQL là các truy vấn nhiều bước JOIN khó viết, khó tối ưu và chậm dần khi dữ liệu tăng. Ở cả hai hệ thống, mỗi index đều làm tăng chi phí ghi và dung lượng lưu trữ, nên chỉ nên tạo index cho những thuộc tính thường xuyên xuất hiện trong điều kiện tìm kiếm.
 
-\paragraph{Kết luận.}
+\subsubsubsection{Kết luận}
+
 PostgreSQL và Neo4j đều dựa trên những ý tưởng chỉ mục kinh điển trong bài giảng (cây cân bằng nhiều mức, inverted index, function-based index), nhưng sử dụng chúng theo hai triết lý khác nhau. PostgreSQL dùng index làm công cụ trung tâm cho cả tìm kiếm lẫn nối dữ liệu, với nhiều loại index cho nhiều kiểu dữ liệu khác nhau. Neo4j đưa việc ``nối'' vào ngay trong cấu trúc lưu trữ thông qua index-free adjacency và chỉ dùng index để tìm điểm bắt đầu. Thực nghiệm xác nhận các nhận định này: index giảm mạnh chi phí tìm theo thuộc tính ở cả hai hệ quản trị (Q1: từ 541 trang xuống 4 trang ở PostgreSQL, từ 200\,002 xuống 3 db hits ở Neo4j), hiệu quả của index giảm khi truy vấn trả về nhiều dòng (Q2), và trong truy vấn nhiều bước hai hệ quản trị xử lý cùng một khối lượng dữ liệu trung gian nhưng bằng hai cơ chế khác nhau (Q3, Q4).
 
 Về câu hỏi hệ quản trị nào phù hợp với ngữ cảnh của nhóm: ở quy mô đã thử (100\,000 người dùng, khoảng 2 triệu quan hệ theo dõi, dữ liệu nằm gọn trong bộ nhớ), PostgreSQL với index phù hợp nhanh hơn Neo4j ở mọi truy vấn đo được, kể cả gợi ý kết bạn 2 bước và tiếp cận 3 bước. Vì vậy PostgreSQL phù hợp làm nơi lưu trữ chính và xử lý phần lớn truy vấn của hệ thống: tra cứu tài khoản, bài viết, bình luận, bảng tin và thống kê. Neo4j phù hợp với các truy vấn đồ thị có độ sâu lớn hoặc không cố định, như gợi ý qua nhiều bước hay tìm đường đi giữa hai người dùng. Các truy vấn này khó viết bằng SQL, và đây là nơi chi phí mỗi bước không phụ thuộc kích thước đồ thị của index-free adjacency có thể phát huy khi mạng lưới lớn hơn nhiều so với quy mô đã thử. Tuy nhiên, ưu thế này chưa được kiểm chứng trong thực nghiệm của nhóm.
