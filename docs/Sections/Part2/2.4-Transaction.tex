@@ -1,19 +1,235 @@
 % ============================================================
 % 2.4. CHUYÊN ĐỀ 4: TRANSACTION
-% Thành viên phụ trách: Thành viên 4
+% Thành viên phụ trách: Vũ Minh Châu (MSSV: 2310339)
 % ============================================================
 
 \subsection{Chuyên đề 4: Quản lý Giao dịch (Transaction)}
-\noindent\textbf{Thành viên phụ trách:} \textit{Thành viên 4 - [Họ và Tên]}
+\noindent\textbf{Thành viên phụ trách:} \textit{Vũ Minh Châu}
 
-\subsubsection{Tính chất ACID trong Quản lý Cơ sở Dữ liệu}
-% [Thành viên 4 biên soạn nội dung]
+Giao dịch (Transaction) là một đơn vị xử lý logic cốt lõi trong hệ quản trị cơ sở dữ liệu (DBMS), bao gồm tập hợp một hoặc nhiều thao tác truy cập dữ liệu (đọc -- \texttt{read\_item}, ghi/chèn/xóa -- \texttt{write\_item}). Một giao dịch bắt đầu bằng ranh giới khởi tạo (\texttt{begin\_transaction}) và kết thúc bằng thao tác xác nhận (\texttt{commit}) hoặc hủy bỏ (\texttt{rollback/abort}). Để đảm bảo cơ sở dữ liệu hoạt động chính xác trong môi trường đa người dùng và có khả năng phục hồi khi gặp sự cố, hệ thống quản lý giao dịch phải đáp ứng các nguyên lý lý thuyết về tính chất ACID, cơ chế ghi nhật ký phục hồi (Logging) và kỹ thuật điểm kiểm tra (Checkpointing).
 
-\subsubsection{Cơ chế Ghi trước Nhật ký trong PostgreSQL (Write-Ahead Logging - WAL)}
-% [Thành viên 4 biên soạn nội dung]
+\subsubsection{Cơ chế Cốt lõi của Quản lý Giao dịch}
 
-\subsubsection{Cơ chế Giao dịch \& Transaction Log trong Neo4j}
-% [Thành viên 4 biên soạn nội dung]
+\noindent\textbf{1. Mô hình Lý thuyết ACID và Chu trình Trạng thái:}
+Một giao dịch chuẩn mực trong hệ CSDL cần hướng tới việc thỏa mãn bốn thuộc tính cốt lõi ACID:
+\begin{itemize}
+    \item \textbf{Tính nguyên tử (Atomicity):} Giao dịch là một đơn vị công việc không thể phân chia: hoặc toàn bộ các thao tác được thực thi thành công và phản ánh vào CSDL, hoặc không có thao tác nào để lại dấu vết nếu xảy ra lỗi (\textit{All-or-Nothing}). Quá trình thực thi giao dịch trải qua các trạng thái: \textit{Active} $\rightarrow$ \textit{Partially Committed} $\rightarrow$ \textit{Committed} hoặc \textit{Failed} $\rightarrow$ \textit{Terminated}. Nếu giao dịch gặp lỗi tại trạng thái \textit{Failed}, hệ thống bắt buộc phải thực hiện hoàn tác (\texttt{rollback}) để bảo đảm những thay đổi chưa commit không trở thành kết quả cuối cùng trong CSDL.
+    \item \textbf{Tính nhất quán (Consistency):} Giao dịch phải chuyển đổi cơ sở dữ liệu từ một trạng thái nhất quán hợp lệ này sang một trạng thái nhất quán hợp lệ khác, bảo toàn toàn bộ các ràng buộc toàn vẹn (\textit{Integrity Constraints}: khóa chính, khóa ngoại, kiểm tra miền giá trị, tính duy nhất) tại điểm xác nhận (\textit{Commit Point}).
+    \item \textbf{Tính cô lập (Isolation):} Mục tiêu của tính cô lập là đảm bảo các giao dịch thực thi đồng thời không gây ra những kết quả sai lệch ngoài mức cho phép của mức cô lập (\textit{Isolation Level}) được thiết lập. Cơ chế cô lập giúp ngăn chặn các hiện tượng đọc bất thường kinh điển: \textit{Lost Update} (mất mát cập nhật), \textit{Dirty Read} (đọc dữ liệu rác của giao dịch chưa commit), \textit{Unrepeatable Read} (đọc không lặp lại giá trị) và \textit{Phantom Read} (xuất hiện bản ghi bóng ma).
+    \item \textbf{Tính bền vững (Durability):} Giao dịch đã commit thành công phải được bảo toàn sau khi hệ thống gặp sự cố và khởi động lại, với điều kiện cơ chế ghi nhật ký và lưu trữ bền vững được cấu hình đúng chuẩn.
+\end{itemize}
 
-\subsubsection{So sánh và Đánh giá (PostgreSQL vs. Neo4j)}
-% [Thành viên 4 biên soạn nội dung]
+\noindent\textbf{2. Cơ chế Giao dịch \& Ghi trước Nhật ký (WAL) trong PostgreSQL:}
+Để tối ưu hóa hiệu năng I/O đĩa mà vẫn duy trì tính bền vững, PostgreSQL áp dụng cơ chế đệm kết hợp ghi nhật ký tuần tự:
+\begin{itemize}
+    \item \textbf{Đặc tính đệm Steal/No-Force:} Bộ quản lý bộ đệm (\textit{Buffer Manager}) có thể xả các trang dữ liệu đã bị sửa đổi của giao dịch chưa commit xuống đĩa để giải phóng bộ nhớ đệm (\texttt{shared\_buffers}). Ngược lại, khi commit, hệ thống không bắt buộc phải đẩy ngay các trang dữ liệu bẩn xuống tệp bảng trên đĩa mà chỉ cần đảm bảo nhật ký đã được ghi bền vững.
+    \item \textbf{Hai quy tắc cốt lõi của WAL:}
+    \begin{enumerate}
+        \item \textit{Quy tắc WAL-before-data:} Bản ghi nhật ký WAL mô tả thay đổi trên trang dữ liệu bắt buộc phải được flush xuống bộ nhớ bền vững trước khi trang dữ liệu (8KB) tương ứng được ghi xuống tệp bảng trên đĩa (kiểm tra điều kiện \texttt{pd\_lsn} $\le$ LSN đã flush của WAL).
+        \item \textit{Quy tắc Commit (Commit Rule):} Trước khi xác nhận commit thành công (khi bật \texttt{synchronous\_commit = on}), toàn bộ bản ghi WAL của giao dịch cùng bản ghi commit phải được đẩy hoàn toàn ra đĩa và gọi đồng bộ vật lý (\texttt{fsync}).
+    \end{enumerate}
+    \item \textbf{Cơ chế Rollback qua MVCC (Không dùng Undo Log vật lý):} Khác với các hệ thống phụ thuộc vào Undo log kiểu ARIES, PostgreSQL áp dụng kiến trúc \textbf{MVCC}: mỗi tuple chứa thông tin giao dịch tạo lập (\texttt{xmin}) và giao dịch kết thúc (\texttt{xmax}). Trạng thái commit hay abort của từng giao dịch được theo dõi tập trung trong \texttt{pg\_xact}. Khi rollback, PostgreSQL chỉ cần cập nhật trạng thái của giao dịch thành aborted trong \texttt{pg\_xact}; các bản ghi vừa chèn đơn giản là không hiển thị với bất kỳ truy vấn nào khác và được tiến trình \texttt{VACUUM} thu gom sau đó.
+    \item \textbf{Checkpointing \& Crash Recovery:} Tiến trình nền \textit{Checkpointer} định kỳ xả các trang bẩn xuống đĩa và ghi bản ghi Checkpoint vào WAL, lưu lại vị trí Redo LSN. Khi xảy ra sự cố, PostgreSQL thực hiện \textbf{WAL-based Redo Recovery}: đọc tệp \texttt{global/pg\_control}, xác định Redo LSN và phát lại (\textit{Redo}) các thay đổi từ vị trí này trở đi để đồng bộ dữ liệu.
+\end{itemize}
+
+\noindent\textbf{3. Cơ chế Giao dịch \& Transaction Log trong Neo4j:}
+Neo4j là CSDL đồ thị bản địa (\textit{Native Graph Database}) tuân thủ đầy đủ chuẩn ACID với mức cô lập mặc định là \texttt{READ COMMITTED}:
+\begin{itemize}
+    \item \textbf{Trạng thái Giao dịch (Transaction State):} Mọi thay đổi đối với nút (\textit{Node}), mối quan hệ (\textit{Relationship}) và thuộc tính (\textit{Property}) đều được tích lũy tạm thời trên bộ nhớ làm việc cục bộ của giao dịch.
+    \item \textbf{Ghi nhật ký Transaction Log:} Khi giao dịch commit, Neo4j ghi tuần tự các bản ghi mô tả thay đổi vào các tệp Transaction Log (được lưu trữ theo từng database trong thư mục \texttt{data/transactions/<database-name>/}). Sau đó, các thay đổi được áp dụng vào tầng đệm trang riêng biệt (\textit{Neo4j Pagecache}) và được xả xuống các tệp lưu trữ vật lý qua tiến trình Checkpoint.
+    \item \textbf{Cơ chế Rollback:} Nếu giao dịch bị hủy bỏ, Neo4j loại bỏ các thay đổi chưa commit thuộc Transaction State đang lưu trên bộ nhớ RAM mà không cần thực hiện thao tác hoàn tác vật lý trên đĩa.
+\end{itemize}
+
+\subsubsection{Thực nghiệm \& Đo lường Hiệu năng Giao dịch}
+
+Để đánh giá khách quan và kiểm chứng cơ chế giao dịch giữa hai hệ thống, nhóm tiến hành thực nghiệm trực tiếp trên môi trường Docker của dự án \textbf{instaBK} (PostgreSQL 17-alpine và Neo4j 5.26-community) thông qua các công cụ dòng lệnh chuyên dụng \texttt{psql} (kích hoạt \texttt{\textbackslash timing on}) và \texttt{cypher-shell} (sử dụng tiền tố \texttt{PROFILE}).
+
+\noindent\textbf{1. Kịch bản 1: Đo độ trễ Commit đơn lẻ (Single Transaction Latency)}
+
+Thực nghiệm thực hiện thao tác đăng một bài viết mới kèm theo các liên kết hashtag:
+\begin{itemize}
+    \item \textit{Phía PostgreSQL:} Thực thi khối giao dịch tường minh \texttt{BEGIN} chèn vào \texttt{posts}, cập nhật \texttt{hashtags}, tạo liên kết \texttt{tagged\_with} và gọi \texttt{COMMIT}.
+    \item \textit{Phía Neo4j:} Thực thi câu lệnh Cypher bọc trong \texttt{PROFILE} tìm nút User, tạo nút Post, quan hệ \texttt{POSTED}, merge các Hashtag và tạo quan hệ \texttt{TAGGED\_WITH}.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/TransactionImages/Postgretest1.png}
+        \caption{Đo thời gian Single Transaction trên PostgreSQL}
+        \label{fig:pg_single_tx}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/TransactionImages/Neo4jTest1.png}
+        \caption{Cây thực thi Profile Single Transaction trên Neo4j}
+        \label{fig:neo4j_single_tx}
+    \end{minipage}
+\end{figure}
+
+\noindent\textbf{Phân tích kết quả Kịch bản 1:}
+\begin{itemize}
+    \item Trên PostgreSQL (Hình \ref{fig:pg_single_tx}): \texttt{BEGIN} khởi tạo trong $0.307$ ms; các lệnh \texttt{INSERT} vào bảng \texttt{posts}, \texttt{hashtags}, \texttt{tagged\_with} lần lượt tiêu tốn $1.095$ ms, $0.524$ ms và $1.134$ ms. Lệnh \texttt{COMMIT} tiêu tốn $11.648$ ms, nâng tổng thời gian giao dịch lên $14.708$ ms. Thời gian commit chiếm tỷ trọng lớn nhất trong lần đo này ($11.648$ ms, chiếm $79.2\%$ tổng thời gian), cho thấy chi phí đồng bộ WAL xuống bộ nhớ lưu trữ bền vững có thể là một yếu tố đáng kể đối với giao dịch ghi nhỏ.
+    \item Trên Neo4j (Hình \ref{fig:neo4j_single_tx}): Cây thực thi \texttt{PROFILE} ghi nhận tổng thời gian máy chủ là $243$ ms và $21$ lượt truy cập bộ nhớ (\texttt{DB Hits}) cho lần chạy khởi tạo. Bảng Operator minh chứng rõ ràng các toán tử quan trọng như \texttt{NodeUniqueIndexSeek(Locking)} (thể hiện cơ chế khóa bảo vệ tính cô lập), \texttt{Merge} và \texttt{Create} liên kết đồ thị.
+    \item \textit{Lưu ý về phương pháp đo:} Do phạm vi đo lường giữa hai hệ thống là khác nhau: kết quả trên PostgreSQL được đo từ phía client bằng \texttt{\textbackslash timing on} của \texttt{psql} (bao gồm cả độ trễ giao tiếp client-server), trong khi trên Neo4j, công cụ \texttt{PROFILE} đo lường thời gian thực thi nội tại của Cypher engine trên server cùng tài nguyên truy xuất (\texttt{DB Hits}). Do phạm vi đo khác nhau, số liệu ở kịch bản này chủ yếu dùng để phân tích thành phần chi phí nội bộ của từng DBMS hơn là so sánh trực tiếp hiệu năng tuyệt đối giữa hai bên.
+\end{itemize}
+
+\noindent\textbf{2. Kịch bản 2: Hiệu năng Xử lý Giao dịch Hàng loạt (Batch Transaction Performance)}
+
+Thực nghiệm so sánh hiệu năng khi tạo hàng loạt 50 bài viết giữa hai cách tiếp cận:
+\begin{itemize}
+    \item \textit{Cách tiếp cận rời rạc (Auto-commit):} Thực hiện các câu lệnh tạo dữ liệu riêng biệt không gom nhóm, mỗi câu lệnh được xem là một giao dịch độc lập.
+    \item \textit{Cách tiếp cận gộp (Batch trong 1 Transaction):} Bọc toàn bộ các thao tác tạo bài viết vào trong một ranh giới giao dịch duy nhất.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/TransactionImages/Postgretest2a.png}
+        \caption{PostgreSQL: Thực thi 50 lệnh chèn rời rạc (Auto-commit)}
+        \label{fig:pg_batch_auto}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/TransactionImages/Postgretest2b.png}
+        \caption{PostgreSQL: Gộp 50 lệnh chèn trong 1 Transaction}
+        \label{fig:pg_batch_tx}
+    \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/TransactionImages/Neo4jTest2b.png}
+        \caption{Neo4j: Chuỗi 5 lệnh tạo Node riêng lẻ mẫu (Auto-commit)}
+        \label{fig:neo4j_batch_auto}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/TransactionImages/Neo4jTest2a.png}
+        \caption{Neo4j: Gộp 50 bài viết trong 1 Transaction (\texttt{UNWIND})}
+        \label{fig:neo4j_batch_tx}
+    \end{minipage}
+\end{figure}
+
+\noindent\textbf{Phân tích kết quả Kịch bản 2:}
+\begin{itemize}
+    \item Phía PostgreSQL (Hình \ref{fig:pg_batch_auto} và \ref{fig:pg_batch_tx}): Khi chạy rời rạc (Auto-commit), thời gian thực thi DML tiêu tốn $24.235$ ms cho 50 câu lệnh chèn. Khi gom toàn bộ 50 câu lệnh vào một Transaction duy nhất, thời gian xử lý DML giảm mạnh xuống chỉ còn $3.840$ ms (tốc độ xử lý DML tăng hơn $6.3$ lần); cộng với một lệnh \texttt{COMMIT} duy nhất ($11.291$ ms), tổng thời gian hoàn tất toàn bộ khối 50 bài viết là $15.131$ ms (thay vì phải chịu chi phí mở và đóng transaction 50 lần).
+    \item Phía Neo4j (Hình \ref{fig:neo4j_batch_auto} và \ref{fig:neo4j_batch_tx}): Nhóm tiến hành thực nghiệm mẫu chuỗi 5 câu lệnh tạo Node độc lập (\texttt{Vidu 1} đến \texttt{Vidu 5}) ở chế độ Auto-commit; kết quả đo ghi nhận mỗi câu lệnh tiêu tốn trung bình từ $4$ ms đến $6$ ms (tổng 5 câu tốn khoảng $26$ ms). Nếu tiếp tục chạy chuỗi 50 câu lệnh riêng lẻ như vậy, tổng thời gian ước tính sẽ lên tới xấp xỉ $260$ ms ($26\text{ ms} \times 10$) do hệ thống phải liên tục khởi tạo ngữ cảnh giao dịch và đồng bộ Transaction Log độc lập cho từng câu lệnh. Ngược lại, khi sử dụng câu lệnh batch với \texttt{UNWIND range(1, 50)}, Neo4j khởi tạo đồng thời trọn vẹn 50 nút Post kèm 50 quan hệ \texttt{POSTED} hoàn tất chỉ trong $154$ ms trên máy chủ với $351$ DB Hits (tương đương tốc độ tạo đạt xấp xỉ $324$ bài viết kèm quan hệ mỗi giây trong một ngữ cảnh giao dịch duy nhất).
+    \item \textit{Kết luận kịch bản:} Điều này minh chứng lợi ích vượt bậc của kỹ thuật gom nhiều thao tác ghi vào một transaction duy nhất (Batch Transaction), qua đó giảm thiểu chi phí quản lý ranh giới giao dịch và giảm số lần đồng bộ nhật ký xuống bộ nhớ lưu trữ bền vững.
+\end{itemize}
+
+\noindent\textbf{3. Kịch bản 3: Kiểm chứng Cơ chế Rollback khi vi phạm ràng buộc dữ liệu}
+
+Thực nghiệm bắt lỗi và hoàn tác khi cố tình chèn bản ghi vi phạm tính toàn vẹn:
+\begin{itemize}
+    \item \textit{Phía PostgreSQL:} Chèn bản ghi có \texttt{user\_id = 999999} không tồn tại trong bảng \texttt{users} để kích hoạt lỗi vi phạm khóa ngoại.
+    \item \textit{Phía Neo4j:} Tạo đồng thời 2 nút User có cùng \texttt{userId = 88888} trong cùng một câu lệnh giao dịch tự động để kích hoạt lỗi vi phạm ràng buộc duy nhất (\texttt{user\_id\_unique}).
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/TransactionImages/Postgretest3.png}
+        \caption{PostgreSQL: Bắt lỗi khóa ngoại và Rollback}
+        \label{fig:pg_rollback}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{Images/TransactionImages/Neo4jTest3.png}
+        \caption{Neo4j: Vi phạm ràng buộc Unique và Tự động Rollback}
+        \label{fig:neo4j_rollback}
+    \end{minipage}
+\end{figure}
+
+\noindent\textbf{Phân tích kết quả Kịch bản 3:}
+\begin{itemize}
+    \item Trên PostgreSQL (Hình \ref{fig:pg_rollback}): Khi câu lệnh thứ hai vi phạm khóa ngoại, PostgreSQL lập tức chuyển transaction sang trạng thái lỗi (prompt \texttt{instabk=!\#}) và từ chối các câu lệnh tiếp theo với lỗi \texttt{violates foreign key constraint "fk\_posts\_user"}. Thao tác \texttt{ROLLBACK} được client gửi và hoàn tất trong $0.358$ ms, minh chứng cơ chế đánh dấu cờ trạng thái hủy bỏ trong \texttt{pg\_xact} của kiến trúc MVCC mà không cần thao tác lùi đĩa vật lý.
+    \item Trên Neo4j (Hình \ref{fig:neo4j_rollback}): Khi nút thứ hai vi phạm ràng buộc duy nhất, Neo4j chặn đứng thao tác với thông báo lỗi: \textit{``Node already exists with label 'User' and property 'userId' = 88888''}. Khi thực hiện truy vấn kiểm tra \texttt{MATCH (u:User \{userId: 88888\}) RETURN u;}, kết quả trả về đúng \textbf{0 bản ghi} ($27$ ms). Điều này chứng minh nút đầu tiên dù được tạo trước đó trong cùng câu lệnh cũng đã bị loại bỏ hoàn toàn khỏi bộ nhớ Transaction State.
+    \item \textit{Kết luận kịch bản:} Thực nghiệm xác nhận cả PostgreSQL và Neo4j đều bảo đảm tính nguyên tử khi xảy ra lỗi vi phạm ràng buộc. PostgreSQL chuyển transaction sang trạng thái lỗi và thực hiện \texttt{ROLLBACK} để hủy các thay đổi trong transaction. Neo4j hủy các thay đổi của câu lệnh giao dịch bị lỗi. Truy vấn kiểm tra sau đó trả về 0 bản ghi, xác nhận dữ liệu không bị ghi nhận một phần. Tuy nhiên, các số đo hiện tại phản ánh thời gian của lệnh client hoặc truy vấn kiểm tra tiếp theo, chưa đủ để so sánh trực tiếp tổng chi phí rollback giữa hai hệ quản trị.
+\end{itemize}
+
+\noindent\textbf{4. Tổng hợp Số liệu Thực nghiệm Đối chiếu:}
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{|>{\bfseries}p{3.8cm}|>{\centering\arraybackslash}p{2.8cm}|>{\centering\arraybackslash}p{2.8cm}|X|}
+    \hline
+    Kịch bản Thực nghiệm & PostgreSQL & Neo4j & Ý nghĩa Kỹ thuật \& Cơ chế \\
+    \hline
+    1. Single Commit (1 Post + 2 Tags) & $14.71$ ms (Commit: $11.65$ ms) & $243$ ms ($21$ DB Hits) & PostgreSQL đo theo client round-trip (\texttt{psql}); Neo4j đo thời gian phân tích và thực thi Cypher (\texttt{PROFILE}). \\
+    \hline
+    2. Batch Posts (Auto-commit rời) & $24.24$ ms (50 lệnh DML) & $4\text{--}6$ ms/lệnh (mẫu 5 lệnh $\approx 26$ ms; ước tính 50 lệnh $\approx 260$ ms) & Mỗi thao tác là một đơn vị ghi riêng lẻ, tốn chi phí quản lý ranh giới giao dịch và đồng bộ nhật ký độc lập. \\
+    \hline
+    3. Batch 50 Posts (Trong 1 Transaction) & $15.13$ ms (DML: $3.84$ ms, Commit: $11.29$ ms) & $154$ ms ($351$ DB Hits cho 50 nút + 50 quan hệ) & Gom nhiều thao tác vào 1 Transaction (Batch Transaction) giúp giảm mạnh chi phí commit và số lần đồng bộ đĩa. \\
+    \hline
+    4. Rollback khi lỗi ràng buộc dữ liệu & Xác nhận Rollback (lệnh \texttt{ROLLBACK}: $0.358$ ms) & Tự động hủy lệnh lỗi ($0$ bản ghi ghi nhận) & Xác nhận khả năng rollback toàn bộ các thay đổi khi giao dịch vi phạm ràng buộc dữ liệu. Thời gian thực hiện rollback chưa được đo đồng nhất giữa hai hệ quản trị. \\
+    \hline
+\end{tabularx}
+\caption{Tổng hợp số liệu thực nghiệm đo đạc hiệu năng giao dịch giữa PostgreSQL và Neo4j}
+\label{tab:benchmark_transaction_results}
+\end{table}
+
+\subsubsection{Bảng So sánh Đối chiếu (PostgreSQL vs. Neo4j)}
+
+Từ cơ sở lý thuyết và kết quả thực nghiệm đo đạc thực tế, nhóm tổng hợp ma trận so sánh chi tiết giữa hai hệ cơ sở dữ liệu:
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{|>{\bfseries}p{3.2cm}|X|X|}
+    \hline
+    Tiêu chí so sánh & PostgreSQL (Relational DBMS) & Neo4j (Graph DBMS) \\
+    \hline
+    Đơn vị công việc & Lệnh SQL đơn lẻ hoặc khối \texttt{BEGIN...COMMIT}. & Khối thực thi Cypher hoặc khối giao dịch qua Bolt driver. \\
+    \hline
+    Mức cô lập mặc định & \texttt{READ COMMITTED}. & \texttt{READ COMMITTED}. \\
+    \hline
+    Tệp nhật ký phục hồi & Ghi nhật ký tuần tự \textbf{WAL} phân đoạn 16MB trong thư mục \texttt{pg\_wal}, quản lý qua LSN. & Ghi \textbf{Transaction Log} nối tiếp, lưu trữ theo từng database trong \texttt{data/transactions/}. \\
+    \hline
+    Cơ chế Rollback & Tận dụng MVCC: các tuple bị abort được giữ nguyên trên đĩa nhưng đánh dấu vô hiệu trong \texttt{pg\_xact}; \texttt{VACUUM} dọn dẹp sau. & Neo4j loại bỏ các thay đổi chưa commit thuộc Transaction State khi giao dịch bị rollback, bảo đảm những thay đổi này không trở thành dữ liệu được commit trong cơ sở dữ liệu. \\
+    \hline
+    Đặc thù bảo toàn toàn vẹn & Bảo toàn ràng buộc quan hệ bảng, khóa chính, khóa ngoại, kiểm tra toàn vẹn phân cấp qua cascade. & Đảm bảo tính toàn vẹn của cấu trúc đồ thị thông qua các nút, mối quan hệ, thuộc tính và các ràng buộc dữ liệu. Khi xóa một nút đang có quan hệ liên kết, ứng dụng phải xử lý các quan hệ đó bằng thao tác xóa quan hệ trước hoặc sử dụng \texttt{DETACH DELETE}. \\
+    \hline
+    Cơ chế Crash Recovery & \textbf{WAL-based Redo Recovery}: phát lại bản ghi WAL từ vị trí Redo LSN của checkpoint gần nhất; dựa vào MVCC thay vì Undo log. & Phát lại các giao dịch cần thiết từ \textbf{Transaction Log} kể từ điểm Checkpoint hợp lệ gần nhất. \\
+    \hline
+\end{tabularx}
+\caption{So sánh cơ chế quản lý giao dịch giữa PostgreSQL và Neo4j}
+\label{tab:transaction_comparison}
+\end{table}
+
+\subsubsection{Kết luận và Định hướng Ứng dụng trong instaBK}
+
+Dựa trên cơ sở lý thuyết và kết quả thực nghiệm đo đạc, việc đánh giá lựa chọn DBMS phù hợp với ngữ cảnh bài toán mạng xã hội \textbf{instaBK} được đúc kết như sau:
+
+\noindent\textbf{1. Trường hợp tối ưu cho PostgreSQL:}
+PostgreSQL là sự lựa chọn vượt trội cho các tác vụ quản lý thực thể nghiệp vụ cốt lõi đòi hỏi tính toàn vẹn quan hệ đa bảng nghiêm ngặt:
+\begin{itemize}
+    \item Thao tác đăng ký tài khoản, đăng bài viết, bình luận yêu cầu tính nguyên tử tuyệt đối trên nhiều bảng (\texttt{users}, \texttt{posts}, \texttt{hashtags}, \texttt{tagged\_with}). Các ràng buộc khóa ngoại, \texttt{ON DELETE CASCADE} và \texttt{CHECK} giúp kiểm soát tính toàn vẹn dữ liệu, hạn chế nguy cơ phát sinh dữ liệu mồ côi và các bản ghi vi phạm quy tắc nghiệp vụ.
+    \item Cơ chế WAL kết hợp đồng bộ dữ liệu xuống bộ nhớ lưu trữ bền vững giúp PostgreSQL bảo toàn các giao dịch đã commit khi xảy ra sự cố, trong phạm vi các giả định về cấu hình và độ tin cậy của thiết bị lưu trữ.
+\end{itemize}
+
+\noindent\textbf{2. Trường hợp tối ưu cho Neo4j:}
+Neo4j chứng minh ưu thế vượt trội khi xử lý các giao dịch thao tác trên cấu trúc mạng lưới liên kết dày đặc:
+\begin{itemize}
+    \item Các thao tác theo dõi người dùng (\texttt{FOLLOWS}), thích bài viết (\texttt{LIKES}) hoặc đánh dấu quan hệ mạng xã hội. Giao dịch trong Neo4j bảo đảm tính toàn vẹn của cấu trúc đồ thị, giúp các truy vấn duyệt đồ thị nhiều bước (như thuật toán gợi ý bạn bè Friend-of-Friends hay phân phối bảng tin) luôn làm việc trên cấu trúc quan hệ nhất quán mà không bị lỗi đứt gãy tham chiếu.
+\end{itemize}
+
+\noindent\textbf{3. Quyết định Kiến trúc Polyglot Persistence và Thách thức Đồng bộ:}
+Trong đề tài BTL, nhóm không cố gắng thay thế hoàn toàn hệ quản trị này bằng hệ quản trị khác mà kết hợp hài hòa cả hai theo mô hình \textbf{Lưu trữ Đa mô hình (Polyglot Persistence)}:
+\begin{itemize}
+    \item \textbf{PostgreSQL} đóng vai trò là \textit{``Source of Truth''} (nguồn chân lý gốc) đảm trách việc lưu trữ bền vững, quản lý phiên bản và bảo toàn tính toàn vẹn cấu trúc bảng của thực thể.
+    \item \textbf{Neo4j} đóng vai trò là hệ thống đồ thị chuyên biệt, bảo đảm tính toàn vẹn giao dịch trên mạng lưới quan hệ xã hội phức tạp.
+\end{itemize}
+Do PostgreSQL và Neo4j là hai DBMS độc lập, các giao dịch ACID nội bộ của từng hệ thống không tự động bảo đảm tính nguyên tử toàn cục (\textit{Global Atomicity}) trên cả hai hệ quản trị. Để giải quyết bài toán đồng bộ khi người dùng đăng bài viết (lưu thực thể bảng ở PostgreSQL và mạng lưới quan hệ ở Neo4j), kiến trúc \textbf{instaBK} áp dụng mô hình nhất quán cuối cùng (\textit{Eventual Consistency}) thông qua mẫu thiết kế \textbf{Transactional Outbox} kết hợp Message Broker (như Apache Kafka hoặc RabbitMQ) hoặc mô hình \textbf{Saga}, thay vì áp dụng giao thức Two-Phase Commit (2PC) vốn gây khóa tài nguyên và suy giảm hiệu năng trong hệ thống phân tán.
