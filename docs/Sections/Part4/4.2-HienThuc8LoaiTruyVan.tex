@@ -129,13 +129,77 @@ RETURNING id, caption, image_url, status, user_id, created_at;
 \noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Trung Nguyên} \\
 \noindent\textbf{API tương ứng:} \texttt{GET /api/feed} (Dòng thời gian cá nhân - Home Feed)
 
-% [Thành viên phụ trách: Nguyễn Trung Nguyên - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+Truy vấn lấy các bài viết đang hoạt động từ những tài khoản mà người dùng hiện tại theo dõi. Bảng \texttt{follows} được nối với \texttt{posts} để lấy bài viết và với \texttt{users} để lấy thông tin tác giả. Theo thứ tự tham số bind của Prisma, \texttt{\$1} là ID người dùng dùng để kiểm tra lượt thích, \texttt{\$2} là ID người dùng dùng để lọc danh sách theo dõi, \texttt{\$3} là kích thước trang và \texttt{\$4} là độ lệch phân trang.
+
+\begin{verbatim}
+SELECT p.id, p.caption, p.image_url, p.created_at,
+       u.id AS author_id, u.username AS author_username,
+       u.full_name AS author_full_name, u.avatar_url AS author_avatar_url,
+       (SELECT COUNT(*)::int
+        FROM likes l
+        WHERE l.post_id = p.id) AS likes_count,
+       (SELECT COUNT(*)::int
+        FROM comments c
+        WHERE c.post_id = p.id) AS comments_count,
+       EXISTS (
+           SELECT 1
+           FROM likes my_like
+           WHERE my_like.post_id = p.id
+             AND my_like.user_id = $1
+       ) AS is_liked
+FROM follows f
+JOIN posts p ON p.user_id = f.followee_id
+JOIN users u ON u.id = p.user_id
+WHERE f.follower_id = $1
+  AND p.status = 'active'
+ORDER BY p.created_at DESC NULLS LAST, p.id DESC
+LIMIT $2
+OFFSET $3;
+\end{verbatim}
+
+\noindent
+Hai phép \texttt{JOIN} kết hợp dữ liệu quan hệ theo khóa người theo dõi và tác giả bài viết. Các truy vấn con tương quan đếm lượt thích, bình luận theo từng bài viết; \texttt{EXISTS} xác định người dùng hiện tại đã thích bài viết hay chưa. Kết quả được lọc theo trạng thái hoạt động, sắp xếp mới nhất trước và phân trang. Backend thực hiện thêm truy vấn \texttt{COUNT} với cùng điều kiện để trả về tổng số bài viết phù hợp.
+
 
 \subsubsection{Loại g --- Truy vấn Lồng nhau (Subquery)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Trung Nguyên} \\
 \noindent\textbf{API tương ứng:} \texttt{GET /api/feed/explore} (Khám phá bài viết thịnh hành)
 
-% [Thành viên phụ trách: Nguyễn Trung Nguyên - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+API công khai này xếp hạng các bài viết đang hoạt động theo tổng lượt thích và bình luận. Các truy vấn con tương quan đếm tương tác của từng bài viết; \texttt{LATERAL} cho phép khối tính toán tương tác tham chiếu đến \texttt{p.id} ở truy vấn bên ngoài. Các tham số \texttt{\$1}, \texttt{\$2}, \texttt{\$3} lần lượt là ID người dùng hiện tại (hoặc \texttt{0} nếu chưa đăng nhập), kích thước trang và độ lệch phân trang.
+
+\begin{verbatim}
+SELECT p.id, p.caption, p.image_url, p.created_at,
+       u.id AS author_id, u.username AS author_username,
+       u.full_name AS author_full_name, u.avatar_url AS author_avatar_url,
+       engagement.likes_count, engagement.comments_count,
+       EXISTS (
+           SELECT 1
+           FROM likes my_like
+           WHERE my_like.post_id = p.id
+             AND my_like.user_id = $1
+       ) AS is_liked
+FROM posts p
+JOIN users u ON u.id = p.user_id
+CROSS JOIN LATERAL (
+    SELECT
+        (SELECT COUNT(*)::int
+         FROM likes l
+         WHERE l.post_id = p.id) AS likes_count,
+        (SELECT COUNT(*)::int
+         FROM comments c
+         WHERE c.post_id = p.id) AS comments_count
+) engagement
+WHERE p.status = 'active'
+ORDER BY engagement.likes_count + engagement.comments_count DESC,
+         p.created_at DESC NULLS LAST, p.id DESC
+LIMIT $2
+OFFSET $3;
+\end{verbatim}
+
+\noindent
+Điểm xếp hạng là tổng \texttt{likes\_count} và \texttt{comments\_count}; khi bằng điểm, bài viết mới hơn được ưu tiên, sau đó dùng \texttt{id} để thứ tự ổn định. Truy vấn chính được phân trang, còn tổng số bài viết hoạt động được lấy riêng bằng \texttt{COUNT} để phục vụ thông tin phân trang. Cách viết này tương ứng với truy vấn trong \texttt{getExploreFeed} của backend.
+
+
 
 \subsubsection{Loại h --- Truy vấn Sử dụng Hàm Tổng hợp (Aggregate Functions)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Tuấn Anh} \\
