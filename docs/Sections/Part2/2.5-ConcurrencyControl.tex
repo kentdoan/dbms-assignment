@@ -4,13 +4,264 @@
 % ============================================================
 
 \subsection{Chuyên đề 5: Kiểm soát Đồng thời (Concurrency Control)}
-\noindent\textbf{Thành viên phụ trách:} \textit{Thành viên 5 - [Họ và Tên]}
+\noindent\textbf{Thành viên phụ trách:} \textit{Đoàn Việt Đức}
 
-\subsubsection{Cơ chế Kiểm soát Đồng thời Đa phiên bản trong PostgreSQL (MVCC)}
+% câu dẫn , nói về tên của hai cơ chế của hai dbms
+Khi nhiều giao dịch cùng đọc và ghi dữ liệu tại một thời điểm, hệ quản trị cơ sở dữ liệu cần cơ chế \textbf{Kiểm soát đồng thời (Concurrency Control)} để duy trì tính cô lập và toàn vẹn dữ liệu mà vẫn tối ưu hiệu năng truy cập. 
+
+Để giải quyết bài toán này, \textbf{PostgreSQL} áp dụng mô hình \textbf{Kiểm soát đồng thời đa phiên bản (MVCC)} kết hợp cơ chế khóa và \textbf{Serializable Snapshot Isolation (SSI)}. Ngược lại, \textbf{Neo4j} sử dụng cơ chế \textbf{Khóa bi quan hai pha nghiêm ngặt (Pessimistic Strict 2PL)} trực tiếp trên từng nút và quan hệ (Node và Relationship) của đồ thị.
+
+\subsubsection{Cơ chế cốt lõi trong PostgreSQL}
+
+\subsubsubsection{Cơ chế kiểm soát đồng thời đa phiên bản (MVCC)}
+
+PostgreSQL áp dụng mô hình MVCC với nguyên lý: người đọc không chặn người ghi, người ghi không chặn người đọc. Thay vì ghi đè trực tiếp lên dữ liệu cũ, mỗi thao tác \texttt{UPDATE} tạo ra một phiên bản dòng mới, còn phiên bản cũ được đánh dấu hết hiệu lực thông qua hai trường hệ thống ẩn:
+\begin{itemize}
+    \item \texttt{xmin}: ID giao dịch đã tạo ra phiên bản dòng hiện tại.
+    \item \texttt{xmax}: ID giao dịch đã xóa hoặc cập nhật phiên bản này (\texttt{0} nếu còn hiệu lực).
+\end{itemize}
+Khi truy vấn thực thi, PostgreSQL cấp một \textbf{Snapshot} ghi nhận danh sách giao dịch đã \texttt{COMMIT} và đang chạy tại thời điểm chụp. Dựa vào \texttt{xmin}, \texttt{xmax} và Snapshot này, hệ thống quyết định phiên bản nào được phép hiển thị. Các phiên bản cũ không còn giao dịch nào tham chiếu sẽ được tiến trình \texttt{AUTOVACUUM} thu dọn định kỳ.
+
+\begin{figure}[htbp]
+\centering
+\newcommand{\colbox}[2]{\makebox[#1][c]{#2}}
+\begin{tikzpicture}[
+    node distance=0.35cm and 0.8cm,
+    sql/.style={rectangle, draw=black!75, densely dotted, fill=blue!3, text width=4.8cm, align=left, font=\ttfamily\scriptsize, inner sep=5pt},
+    lbl/.style={font=\bfseries\scriptsize, anchor=west},
+    hdr/.style={font=\ttfamily\scriptsize\bfseries, anchor=south},
+    tup/.style={
+        rectangle split, rectangle split horizontal, rectangle split parts=5,
+        draw=black!80, font=\ttfamily\scriptsize, inner sep=3pt,
+        rectangle split part fill={white, white, white, white, gray!20}
+    },
+    arrow/.style={->, thick, draw=black!70},
+    chain/.style={->, thick, draw=blue!70!black, rounded corners=3pt}
+]
+    % --- Buoc 1: INSERT ---
+    \node[lbl] (l1) {(1) INSERT (txid = 99)};
+    \node[sql, below=0.15cm of l1.south west, anchor=north west] (s1) {
+        BEGIN;\\
+        INSERT INTO tbl VALUES ('A');\\
+        COMMIT;
+    };
+    \node[tup, right=1.1cm of s1] (t1) {
+        \nodepart{one} \colbox{0.75cm}{99}
+        \nodepart{two} \colbox{0.75cm}{0}
+        \nodepart{three} \colbox{0.55cm}{0}
+        \nodepart{four} \colbox{0.85cm}{(0,1)}
+        \nodepart{five} \colbox{0.75cm}{'A'}
+    };
+    \node[above=0.08cm of t1.one north, hdr] {xmin};
+    \node[above=0.08cm of t1.two north, hdr] {xmax};
+    \node[above=0.08cm of t1.three north, hdr] {cid};
+    \node[above=0.08cm of t1.four north, hdr] {ctid};
+    \node[above=0.08cm of t1.five north, hdr] {data};
+    \node[left=0.08cm of t1, font=\scriptsize] (v1a) {v1};
+    \draw[arrow] (s1.east) -- (v1a.west);
+
+    % --- Buoc 2: UPDATE ---
+    \node[lbl, below=0.65cm of s1.south west, anchor=north west] (l2) {(2) UPDATE liên tiếp (txid = 100)};
+    \node[sql, below=0.15cm of l2.south west, anchor=north west] (s2) {
+        BEGIN;\\
+        UPDATE tbl SET data = 'B';\\
+        UPDATE tbl SET data = 'C';\\
+        COMMIT;
+    };
+    \node[tup, right=1.1cm of s2.north east, anchor=north west, yshift=0.15cm] (u1) {
+        \nodepart{one} \colbox{0.75cm}{99}
+        \nodepart{two} \colbox{0.75cm}{\textcolor{blue}{100}}
+        \nodepart{three} \colbox{0.55cm}{0}
+        \nodepart{four} \colbox{0.85cm}{\textcolor{blue}{(0,2)}}
+        \nodepart{five} \colbox{0.75cm}{'A'}
+    };
+    \node[tup, below=0.35cm of u1] (u2) {
+        \nodepart{one} \colbox{0.75cm}{\textcolor{blue}{100}}
+        \nodepart{two} \colbox{0.75cm}{\textcolor{blue}{100}}
+        \nodepart{three} \colbox{0.55cm}{0}
+        \nodepart{four} \colbox{0.85cm}{\textcolor{blue}{(0,3)}}
+        \nodepart{five} \colbox{0.75cm}{'B'}
+    };
+    \node[tup, below=0.35cm of u2] (u3) {
+        \nodepart{one} \colbox{0.75cm}{\textcolor{blue}{100}}
+        \nodepart{two} \colbox{0.75cm}{0}
+        \nodepart{three} \colbox{0.55cm}{\textcolor{blue}{1}}
+        \nodepart{four} \colbox{0.85cm}{(0,3)}
+        \nodepart{five} \colbox{0.75cm}{'C'}
+    };
+    \node[above=0.08cm of u1.one north, hdr] {xmin};
+    \node[above=0.08cm of u1.two north, hdr] {xmax};
+    \node[above=0.08cm of u1.three north, hdr] {cid};
+    \node[above=0.08cm of u1.four north, hdr] {ctid};
+    \node[above=0.08cm of u1.five north, hdr] {data};
+    \node[left=0.08cm of u1, font=\scriptsize] {v1};
+    \node[left=0.08cm of u2, font=\scriptsize] (v2b) {v2};
+    \node[left=0.08cm of u3, font=\scriptsize] {v3};
+    \draw[arrow] (s2.east) -- (v2b.west);
+    \draw[chain] (u1.four south) -- ++(0,-0.17cm) -| ([xshift=-0.12cm]u2.west) -- (u2.west);
+    \draw[chain] (u2.four south) -- ++(0,-0.17cm) -| ([xshift=-0.12cm]u3.west) -- (u3.west);
+
+    % --- Buoc 3: DELETE ---
+    \node[lbl, below=1.7cm of s2.south west, anchor=north west] (l3) {(3) DELETE (txid = 201)};
+    \node[sql, below=0.15cm of l3.south west, anchor=north west] (s3) {
+        BEGIN;\\
+        DELETE FROM tbl WHERE data = 'C';\\
+        COMMIT;
+    };
+    \node[tup, right=1.1cm of s3] (d1) {
+        \nodepart{one} \colbox{0.75cm}{100}
+        \nodepart{two} \colbox{0.75cm}{\textcolor{red}{201}}
+        \nodepart{three} \colbox{0.55cm}{1}
+        \nodepart{four} \colbox{0.85cm}{(0,3)}
+        \nodepart{five} \colbox{0.75cm}{'C'}
+    };
+    \node[above=0.08cm of d1.one north, hdr] {xmin};
+    \node[above=0.08cm of d1.two north, hdr] {xmax};
+    \node[above=0.08cm of d1.three north, hdr] {cid};
+    \node[above=0.08cm of d1.four north, hdr] {ctid};
+    \node[above=0.08cm of d1.five north, hdr] {data};
+    \node[left=0.08cm of d1, font=\scriptsize] (v3c) {v3};
+    \draw[arrow] (s3.east) -- (v3c.west);
+\end{tikzpicture}
+\caption{Vòng đời phiên bản dòng (\texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE}) trong cơ chế MVCC của PostgreSQL.}
+\label{fig:pg_mvcc}
+\end{figure}
+
+\subsubsubsection{Các mức cô lập và Serializable Snapshot Isolation (SSI)}
+
+PostgreSQL hiện thực \textbf{3 mức cô lập thực tế} (\texttt{READ UNCOMMITTED} hoạt động như \texttt{READ COMMITTED}), kiểm soát dữ liệu nhìn thấy qua thời điểm chụp Snapshot như tổng hợp trong Bảng~\ref{tab:pg_isolation}.
+
+\begin{table}[htbp]
+\centering
+\caption{Các mức cô lập và khả năng ngăn chặn dị thường trong PostgreSQL 17.}
+\label{tab:pg_isolation}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{|p{2.9cm}|p{2.95cm}|>{\centering\arraybackslash}p{1.45cm}|>{\centering\arraybackslash}p{1.95cm}|>{\centering\arraybackslash}p{1.95cm}|>{\centering\arraybackslash}p{1.95cm}|}
+\hline
+\textbf{Mức cô lập} & \textbf{Thời điểm Snapshot} & \textbf{Dirty Read} & \textbf{Non-repeatable} & \textbf{Phantom Read} & \textbf{Write-Skew} \\ \hline
+\texttt{READ COMMITTED} & Đầu mỗi câu lệnh SQL & Chặn & Có thể xảy ra & Có thể xảy ra & Có thể xảy ra \\ \hline
+\texttt{REPEATABLE READ} & Câu lệnh đầu giao dịch & Chặn & Chặn & Chặn & Có thể xảy ra \\ \hline
+\texttt{SERIALIZABLE} & Câu lệnh đầu + SSI & Chặn & Chặn & Chặn & Chặn (\texttt{40001}) \\ \hline
+\end{tabular}
+\end{table}
+
+Ở mức \texttt{REPEATABLE READ}, xung đột ghi trên cùng một dòng bị hủy theo luật \textit{First-Committer-Wins} (\texttt{SQLSTATE 40001}), nhưng vẫn có thể xảy ra dị thường \textit{Write-Skew} khi hai giao dịch đọc dữ liệu của nhau rồi ghi trên hai dòng khác nhau. Để chặn triệt để mà vẫn không khóa đọc, mức \texttt{SERIALIZABLE} vận hành cơ chế \textbf{SSI} theo 3 bước:
+\begin{enumerate}
+    \item \textbf{Ghi nhận đọc bằng \texttt{SIReadLock}:} Mọi đối tượng được đọc (dòng, trang chỉ mục hoặc toàn bảng) được gắn khóa \texttt{SIReadLock} không gây chặn. Nếu dùng \textit{Sequential Scan}, \texttt{SIReadLock} đặt trên toàn bảng nên dễ gây hủy nhầm.
+    \item \textbf{Phát hiện \texttt{rw-conflict}:} Khi có thao tác ghi, hệ thống đối chiếu các \texttt{SIReadLock} hiện có để ghi nhận cặp phụ thuộc đọc--ghi giữa hai giao dịch.
+    \item \textbf{Kiểm tra chu trình:} Nếu tập \texttt{rw-conflict} tạo thành chu trình trên đồ thị phụ thuộc (Hình~\ref{fig:pg_ssi_writeskew}), giao dịch xác nhận sau bị hủy với mã lỗi \texttt{40001}.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.9cm,
+    hdr/.style={font=\bfseries\scriptsize},
+    op/.style={font=\ttfamily\scriptsize, align=left},
+    pnode/.style={circle, draw=black!80, fill=green!10, minimum size=0.8cm, font=\bfseries\scriptsize},
+    rw/.style={->, thick, draw=blue!70!black},
+    timearrow/.style={->, thick, draw=gray!80}
+]
+    % --- (1) Lich trinh Write-Skew ---
+    \node[hdr] (t1_title) {(1) Lịch trình Write-Skew};
+    \node[hdr, below=0.25cm of t1_title, xshift=-1.6cm] (ta_h) {$T_A$};
+    \node[hdr, right=2.4cm of ta_h] (tb_h) {$T_B$};
+
+    \node[op, below=0.2cm of ta_h] (ta1) {read(Tuple\_B)};
+    \node[op, below=0.35cm of tb_h, yshift=-0.2cm] (tb1) {read(Tuple\_A)};
+    \node[op, below=0.6cm of ta1] (ta2) {write(Tuple\_A)};
+    \node[op, below=0.6cm of tb1] (tb2) {write(Tuple\_B)};
+
+    \draw[timearrow] ([xshift=-0.5cm]ta1.north west) -- node[below, font=\scriptsize, pos=1.0] {Time} ([xshift=-0.5cm, yshift=-0.25cm]ta1.north west |- tb2.south);
+    \draw[rw] (tb1.west) -- node[above, sloped, font=\scriptsize, pos=0.20] {rw} (ta2.east);
+    \draw[rw] (ta1.east) -- node[above, sloped, font=\scriptsize, pos=0.20] {rw} (tb2.west);
+
+    % --- (2) Do thi phu thuoc ---
+    \node[hdr, right=3.5cm of t1_title] (g_title) {(2) Đồ thị phụ thuộc};
+    \node[pnode, below=1.0cm of g_title, xshift=-1.3cm] (na) {$T_A$};
+    \node[pnode, right=2.0cm of na] (nb) {$T_B$};
+
+    \draw[rw] (na) to[bend left=32] node[above, font=\scriptsize] {\texttt{rw(Tuple\_B)}} (nb);
+    \draw[rw] (nb) to[bend left=32] node[below, font=\scriptsize] {\texttt{rw(Tuple\_A)}} (na);
+    \node[below=0.85cm of $(na)!0.5!(nb)$, font=\scriptsize\bfseries, text=red!75!black] {Chu trình $\Rightarrow$ Hủy giao dịch (\texttt{40001})};
+\end{tikzpicture}
+\caption{Cơ chế SSI phát hiện chu trình \texttt{rw-conflict} trong kịch bản Write-Skew.}
+\label{fig:pg_ssi_writeskew}
+\end{figure}
+
+\subsubsubsection{Cơ chế Khóa (Mức bảng, Mức dòng) và Xử lý Deadlock}
+
+Vì MVCC chỉ giải quyết xung đột Đọc--Ghi, PostgreSQL vẫn dùng khóa mức bảng và mức dòng để xử lý xung đột \textbf{Ghi--Ghi} và bảo vệ cấu trúc bảng:
+\begin{itemize}
+    \item \textbf{Khóa mức bảng (8 chế độ):} Tự động xin theo câu lệnh; ví dụ \texttt{SELECT} dùng \texttt{ACCESS SHARE}, lệnh \texttt{INSERT}/\texttt{UPDATE}/\texttt{DELETE} dùng \texttt{ROW EXCLUSIVE}. Chỉ \texttt{ACCESS EXCLUSIVE} (của \texttt{DROP}, \texttt{TRUNCATE}, \texttt{ALTER TABLE}) mới chặn \texttt{SELECT} thông thường.
+    \item \textbf{Khóa mức dòng (4 chế độ):} Chặn các thao tác ghi hoặc khóa xung đột trên cùng dòng nhưng không chặn \texttt{SELECT}. Mặc định \texttt{UPDATE} cột thường xin \texttt{FOR NO KEY UPDATE}, còn \texttt{DELETE} và \texttt{UPDATE} cột khóa duy nhất xin \texttt{FOR UPDATE}. Ma trận xung đột được thể hiện ở Bảng~\ref{tab:pg_row_locks}.
+\end{itemize}
+
+\begin{table}[htbp]
+\centering
+\caption{Ma trận xung đột các chế độ Khóa mức dòng trong PostgreSQL 17 (X = Xung đột).}
+\label{tab:pg_row_locks}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{4.5pt}
+\footnotesize
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Yêu cầu \textbackslash{} Đang giữ} & \texttt{FOR KEY SHARE} & \texttt{FOR SHARE} & \texttt{FOR NO KEY UPDATE} & \texttt{FOR UPDATE} \\ \hline
+\texttt{FOR KEY SHARE} & & & & X \\ \hline
+\texttt{FOR SHARE} & & & X & X \\ \hline
+\texttt{FOR NO KEY UPDATE} & & X & X & X \\ \hline
+\texttt{FOR UPDATE} & X & X & X & X \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Xử lý Deadlock:} Khi hai giao dịch giữ khóa dòng hoặc khóa bảng và chờ chéo nhau (Hình~\ref{fig:pg_deadlock}), PostgreSQL đợi hết ngưỡng \texttt{deadlock\_timeout} (mặc định $1\text{ s}$) mới kích hoạt kiểm tra đồ thị chờ và hủy một giao dịch nạn nhân (\texttt{SQLSTATE 40P01}).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.9cm,
+    hdr/.style={font=\bfseries\scriptsize},
+    dstep/.style={rectangle, draw=black!75, rounded corners=2pt, fill=blue!4, text width=3.1cm, align=center, font=\ttfamily\scriptsize, inner sep=3.5pt},
+    dwait/.style={rectangle, draw=red!75!black, rounded corners=2pt, fill=red!6, text width=3.1cm, align=center, font=\ttfamily\scriptsize, inner sep=3.5pt},
+    pnode/.style={circle, draw=black!80, fill=orange!12, minimum size=0.8cm, font=\bfseries\scriptsize},
+    warrow/.style={->, thick, draw=red!75!black}
+]
+    % --- (1) Lich trinh cho khoa ---
+    \node[hdr] (d_title) {(1) Giao dịch khóa chéo nhau};
+    \node[hdr, below=0.25cm of d_title, xshift=-1.8cm] (t1_h) {$T_1$};
+    \node[hdr, right=3.2cm of t1_h] (t2_h) {$T_2$};
+
+    \node[dstep, below=0.2cm of t1_h] (s11) {UPDATE dòng 1\\(Giữ khóa dòng 1)};
+    \node[dstep, below=0.2cm of t2_h] (s21) {UPDATE dòng 2\\(Giữ khóa dòng 2)};
+    \node[dwait, below=0.35cm of s11] (s12) {UPDATE dòng 2\\(Chờ khóa từ $T_2$)};
+    \node[dwait, below=0.35cm of s21] (s22) {UPDATE dòng 1\\(Chờ khóa từ $T_1$)};
+
+    \draw[->, thick, draw=black!65] (s11) -- (s12);
+    \draw[->, thick, draw=black!65] (s21) -- (s22);
+
+    % --- (2) Wait-For Graph ---
+    \node[hdr, right=3.8cm of d_title] (w_title) {(2) Đồ thị chờ (Wait-For Graph)};
+    \node[pnode, below=1.0cm of w_title, xshift=-1.3cm] (n1) {$T_1$};
+    \node[pnode, right=2.0cm of n1] (n2) {$T_2$};
+
+    \draw[warrow] (n1) to[bend left=28] node[above, font=\scriptsize] {Chờ dòng 2} (n2);
+    \draw[warrow] (n2) to[bend left=28] node[below, font=\scriptsize] {Chờ dòng 1} (n1);
+    \node[below=0.95cm of $(n1)!0.5!(n2)$, align=center, font=\scriptsize] {Sau \texttt{deadlock\_timeout} ($1\text{ s}$)\\$\Rightarrow$ \textbf{\textcolor{red!75!black}{Hủy 1 giao dịch (\texttt{40P01})}}};
+\end{tikzpicture}
+\caption{Cơ chế phát hiện và xử lý Deadlock trong PostgreSQL.}
+\label{fig:pg_deadlock}
+\end{figure}
+
+\subsubsection{Cơ chế cốt lõi trong Neo4j}
+
+\subsubsection{Thực nghiệm}
 % [Thành viên 5 biên soạn nội dung]
 
-\subsubsection{Cơ chế Khóa \& Kiểm soát Đồng thời trong Neo4j}
-% [Thành viên 5 biên soạn nội dung]
+\subsubsection{Bảng so sánh}
 
-\subsubsection{So sánh và Đánh giá (PostgreSQL vs. Neo4j)}
+\subsubsection{Kết luận}
 % [Thành viên 5 biên soạn nội dung]
