@@ -5,7 +5,19 @@
 \subsection{Hạn chế \& Hướng Phát triển}
 
 \subsubsection{Hạn chế Hiện tại của Hệ thống}
-% [Nhóm sinh viên tự nhận xét các mặt hạn chế của đề tài]
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Đồng bộ giữa hai cơ sở dữ liệu chưa có tính nguyên tử:} các thao tác như theo dõi, đăng bài ghi vào PostgreSQL trước rồi mới ghi sang Neo4j, và hoàn tác phía PostgreSQL nếu Neo4j báo lỗi. Cách làm này không phải giao dịch phân tán; nếu tiến trình dừng giữa hai bước hoặc chính bước hoàn tác thất bại, hai cơ sở dữ liệu có thể lệch nhau và hiện chưa có cơ chế phát hiện, đối soát lại.
+    \item \textbf{Phạm vi thực nghiệm còn hẹp:} các thực nghiệm chạy trên một máy cá nhân, với dữ liệu giả lập ở một hoặc vài kích thước và phần lớn nằm gọn trong bộ nhớ. Vì vậy kết quả chưa thể hiện được hành vi của hai hệ quản trị khi dữ liệu lớn hơn bộ nhớ, khi đồ thị lớn hơn nhiều, hoặc khi có nhiều người dùng truy cập đồng thời.
+    \item \textbf{Số liệu đo có lẫn chi phí ngoài engine:} một số phép đo được lấy ở phía chương trình nên gồm cả thời gian truyền dữ liệu qua mạng và driver, ảnh hưởng rõ ở các truy vấn trả về nhiều dòng.
+    \item \textbf{Ứng dụng ở quy mô học tập:} hình ảnh chỉ được lưu dưới dạng đường dẫn, chưa có lưu trữ tệp thực sự; chưa có thông báo hay cập nhật thời gian thực; bảng tin được tính trực tiếp từ cơ sở dữ liệu ở mỗi lần truy cập, chưa có bộ nhớ đệm.
+    \item \textbf{Chưa có kiểm thử tự động:} backend chưa có bộ kiểm thử đơn vị, kiểm thử tích hợp hay kiểm thử tải; việc kiểm tra API dựa vào giao diện Swagger.
+\end{itemize}
 
 \subsubsection{Hướng Phát triển trong Tương lai}
-% [Nhóm sinh viên đề xuất các hướng mở rộng, phát triển tiếp theo]
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Đồng bộ dữ liệu tin cậy hơn:} áp dụng mẫu \textit{transactional outbox} (ghi sự kiện vào một bảng trong cùng giao dịch PostgreSQL, sau đó một tiến trình nền đẩy sang Neo4j và thử lại khi lỗi) hoặc cơ chế \textit{change data capture} như Debezium, kèm tác vụ đối soát định kỳ giữa hai cơ sở dữ liệu.
+    \item \textbf{Mở rộng thực nghiệm:} đo ở nhiều kích thước dữ liệu và độ sâu duyệt đồ thị khác nhau, thêm kịch bản nhiều người dùng đồng thời bằng công cụ kiểm thử tải (ví dụ k6), và đo phía server để tách chi phí của driver.
+    \item \textbf{Tối ưu truy vấn:} bổ sung chỉ mục cho các cột khóa ngoại được truy vấn thường xuyên, dùng chỉ mục GIN cho tìm kiếm theo nội dung bài viết, và thêm bộ nhớ đệm (ví dụ Redis) cho bảng tin.
+    \item \textbf{Gợi ý thông minh hơn:} khai thác thêm quan hệ \texttt{LIKES} và \texttt{TAGGED\_WITH} trong Neo4j để gợi ý bài viết theo sở thích, hoặc dùng thư viện Neo4j Graph Data Science cho các thuật toán như độ tương đồng giữa người dùng.
+    \item \textbf{Hoàn thiện sản phẩm:} lưu ảnh trên dịch vụ lưu trữ đối tượng, bổ sung kiểm thử tự động cho backend và quy trình CI/CD để triển khai lên môi trường thực tế.
+\end{itemize}

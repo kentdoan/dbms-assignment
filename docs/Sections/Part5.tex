@@ -4,28 +4,230 @@
 
 \section{Biên bản họp nhóm}
 
-\begin{tcolorbox}[title=\textbf{BIÊN BẢN HỌP NHÓM}]
+Nhóm họp trực tuyến qua Google Meet, khoảng 1 đến 2 tuần một lần; giai đoạn gần hạn nộp báo cáo, nhóm họp hằng tuần. Giữa các buổi họp, các thành viên trao đổi qua không gian Google Chat của nhóm; mã nguồn và báo cáo được quản lý trên GitHub.
+
+% ------------------------------------------------------------
+\begin{tcolorbox}[title=\textbf{BIÊN BẢN HỌP NHÓM SỐ 1 -- KHỞI ĐỘNG BÀI TẬP LỚN}]
 \textbf{1. Thời gian \& Địa điểm:}
 \begin{itemize}[label=\textbullet]
-    \item \textbf{Thời gian:} 
-    \item \textbf{Hình thức / Địa điểm:} 
+    \item \textbf{Thời gian:} 20:00 -- 21:00, Thứ Năm 24/09/2026 (tuần 39).
+    \item \textbf{Hình thức / Địa điểm:} Trực tuyến qua Google Meet.
     \item \textbf{Thành viên tham dự:} Đoàn Việt Đức (Nhóm trưởng), Vũ Minh Châu, Nguyễn Trung Nguyên, Nguyễn Tuấn Anh, Trần Lê Minh (Đầy đủ 5/5).
 \end{itemize}
 
 \textbf{2. Mục tiêu cuộc họp:}
 \begin{itemize}[label=\textbullet]
-    \item 
+    \item Thống nhất cách hiểu đề bài và các yêu cầu bắt buộc.
+    \item Chọn công nghệ và cách tổ chức làm việc của nhóm.
 \end{itemize}
 
 \textbf{3. Nội dung thảo luận chi tiết:}
 \begin{enumerate}
-    \item 
+    \item Nhóm trưởng trình bày đề bài \texttt{Assignment\_HK261\_L01.pdf}: ứng dụng web phải có tối thiểu $2 \times 5 = 10$ yêu cầu chức năng (không tính đăng nhập, đăng ký) và sử dụng đủ 8 loại truy vấn.
+    \item Chọn 5 trong 6 chuyên đề so sánh PostgreSQL và Neo4j, tạm bỏ \textit{Data Backup \& Recovery}. Mỗi chuyên đề phải có phần so sánh và thực nghiệm có số liệu.
+    \item Công nghệ: được phép dùng ORM (Prisma) nếu ghi rõ trong báo cáo; backend dùng NestJS, frontend dùng React.
+    \item Báo cáo viết bằng LaTeX, quản lý mã nguồn bằng GitHub. Tài liệu tham khảo chính là tài liệu chính thức của PostgreSQL và Neo4j; tài liệu khác phải ghi nguồn.
+    \item Định hướng ứng dụng: nhóm trưởng đề xuất làm mạng xã hội để tận dụng Neo4j cho các chức năng như gợi ý kết nối.
 \end{enumerate}
 
 \textbf{4. Phân công nhiệm vụ \& Kế hoạch tiếp theo:}
 \begin{itemize}[label=\textbullet]
-    \item 
+    \item Đoàn Việt Đức nhận chuyên đề \textit{Concurrency Control}.
+    \item Tất cả thành viên đọc đề bài, tìm hiểu tài liệu PostgreSQL và Neo4j, chuẩn bị ý tưởng cụ thể cho ứng dụng mạng xã hội.
 \end{itemize}
 
-\textbf{5. Kết luận cuộc họp:}
+\textbf{5. Kết luận cuộc họp:} Nhóm thống nhất các yêu cầu bắt buộc, công nghệ và cách làm việc. Ý tưởng cụ thể của ứng dụng sẽ được thảo luận tiếp ở buổi sau.
+\end{tcolorbox}
+
+% ------------------------------------------------------------
+\begin{tcolorbox}[title=\textbf{BIÊN BẢN HỌP NHÓM SỐ 2 -- ĐỊNH HƯỚNG ỨNG DỤNG}]
+\textbf{1. Thời gian \& Địa điểm:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Thời gian:} 20:00 -- 21:00, Thứ Năm 08/10/2026 (tuần 41).
+    \item \textbf{Hình thức / Địa điểm:} Trực tuyến qua Google Meet.
+    \item \textbf{Thành viên tham dự:} Đoàn Việt Đức (Nhóm trưởng), Vũ Minh Châu, Nguyễn Trung Nguyên, Nguyễn Tuấn Anh, Trần Lê Minh (Đầy đủ 5/5).
+\end{itemize}
+
+\textbf{2. Mục tiêu cuộc họp:}
+\begin{itemize}[label=\textbullet]
+    \item Chọn loại mạng xã hội cho ứng dụng web.
+    \item Xác định thứ tự ưu tiên công việc.
+\end{itemize}
+
+\textbf{3. Nội dung thảo luận chi tiết:}
+\begin{enumerate}
+    \item Vũ Minh Châu và Nguyễn Trung Nguyên đề xuất mạng xã hội việc làm, với giao diện tương tự trang CSE Internship, vì dễ triển khai.
+    \item Nhóm trưởng góp ý mô hình này thiên về trang tuyển dụng, chưa thể hiện rõ tính ``mạng xã hội''; một mạng xã hội kiểu Instagram hoặc Pinterest sẽ khai thác Neo4j tốt hơn.
+    \item Nguyễn Trung Nguyên lưu ý đề bài không bắt buộc làm mạng xã hội, chỉ cần đủ 8 loại truy vấn và 10 chức năng. Nhóm thống nhất vẫn giữ hướng mạng xã hội.
+    \item Nhóm thống nhất ưu tiên nghiên cứu các chuyên đề so sánh trước; ý tưởng ứng dụng sẽ được chốt khi có ERD.
+\end{enumerate}
+
+\textbf{4. Phân công nhiệm vụ \& Kế hoạch tiếp theo:}
+\begin{itemize}[label=\textbullet]
+    \item Đoàn Việt Đức: phác thảo ERD và kiến trúc hệ thống.
+    \item Buổi sau phân công 4 chuyên đề còn lại và khởi tạo repository.
+\end{itemize}
+
+\textbf{5. Kết luận cuộc họp:} Giữ hướng ứng dụng mạng xã hội; loại mạng xã hội cụ thể sẽ chốt cùng ERD ở buổi sau.
+\end{tcolorbox}
+
+% ------------------------------------------------------------
+\begin{tcolorbox}[title=\textbf{BIÊN BẢN HỌP NHÓM SỐ 3 -- PHÂN CÔNG CHUYÊN ĐỀ VÀ CHỐT ĐỀ TÀI}]
+\textbf{1. Thời gian \& Địa điểm:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Thời gian:} 20:00 -- 21:00, Thứ Năm 22/10/2026 (tuần 43).
+    \item \textbf{Hình thức / Địa điểm:} Trực tuyến qua Google Meet.
+    \item \textbf{Thành viên tham dự:} Đoàn Việt Đức (Nhóm trưởng), Vũ Minh Châu, Nguyễn Trung Nguyên, Nguyễn Tuấn Anh, Trần Lê Minh (Đầy đủ 5/5).
+\end{itemize}
+
+\textbf{2. Mục tiêu cuộc họp:}
+\begin{itemize}[label=\textbullet]
+    \item Phân công 5 chuyên đề lý thuyết.
+    \item Chốt đề tài ứng dụng, ERD và phân công thiết kế cơ sở dữ liệu.
+\end{itemize}
+
+\textbf{3. Nội dung thảo luận chi tiết:}
+\begin{enumerate}
+    \item Phân công 4 chuyên đề còn lại bằng cách bốc thăm ngẫu nhiên (công cụ RandomBot).
+    \item Repository GitHub \texttt{dbms-assignment} đã được khởi tạo; các thành viên được thêm vào repository. Phần lý thuyết viết bằng LaTeX trong thư mục \texttt{docs}.
+    \item Nhóm trưởng trình bày ERD và kiến trúc tổng quan. Ứng dụng được chốt là mạng xã hội chia sẻ ảnh mô phỏng Instagram, đặt tên \textbf{instaBK}.
+    \item Cần một thành viên vẽ database schema từ ERD theo đúng quy tắc chuyển đổi (mục 3.2) và viết câu lệnh DDL cho PostgreSQL (mục 4.1); thành viên nhận phần này không phải viết backend. Nhóm bốc thăm để chọn người phụ trách.
+\end{enumerate}
+
+\textbf{4. Phân công nhiệm vụ \& Kế hoạch tiếp theo:}
+\begin{itemize}[label=\textbullet]
+    \item Nguyễn Tuấn Anh: \textit{Data Storage \& Management}; Trần Lê Minh: \textit{Indexing}; Nguyễn Trung Nguyên: \textit{Query Processing}; Vũ Minh Châu: \textit{Transaction}; Đoàn Việt Đức: \textit{Concurrency Control}. Hạn kiểm tra phần lý thuyết: 06/11/2026.
+    \item Trần Lê Minh: vẽ database schema và viết DDL PostgreSQL, gửi ảnh schema và file \texttt{.sql} vào nhóm, hạn thứ Sáu 30/10/2026.
+\end{itemize}
+
+\textbf{5. Kết luận cuộc họp:} Đề tài instaBK được chốt; mỗi thành viên đã có chuyên đề phụ trách. Phần thiết kế cơ sở dữ liệu được giao cho Trần Lê Minh.
+\end{tcolorbox}
+
+% ------------------------------------------------------------
+\begin{tcolorbox}[title=\textbf{BIÊN BẢN HỌP NHÓM SỐ 4 -- NGHIỆM THU THIẾT KẾ VÀ PHÂN CÔNG BACKEND}]
+\textbf{1. Thời gian \& Địa điểm:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Thời gian:} 20:00 -- 21:00, Chủ Nhật 01/11/2026 (tuần 44).
+    \item \textbf{Hình thức / Địa điểm:} Trực tuyến qua Google Meet.
+    \item \textbf{Thành viên tham dự:} Đoàn Việt Đức (Nhóm trưởng), Vũ Minh Châu, Nguyễn Trung Nguyên, Nguyễn Tuấn Anh, Trần Lê Minh (Đầy đủ 5/5).
+\end{itemize}
+
+\textbf{2. Mục tiêu cuộc họp:}
+\begin{itemize}[label=\textbullet]
+    \item Nghiệm thu database schema và DDL.
+    \item Phân công hiện thực backend và viết 8 loại truy vấn SQL cho báo cáo.
+\end{itemize}
+
+\textbf{3. Nội dung thảo luận chi tiết:}
+\begin{enumerate}
+    \item Database schema và file \texttt{schema.sql} do Trần Lê Minh nộp ngày 28/10 được nhóm trưởng xác nhận đạt yêu cầu.
+    \item Nhóm trưởng giới thiệu bộ khung backend đã đẩy lên repository (route, DTO, Swagger, JWT, Docker Compose cho PostgreSQL và Neo4j), đặc tả API và file \texttt{tasks.md}.
+    \item Hệ thống gồm 31 API chia theo nhóm chức năng. Quy trình làm việc: mỗi thành viên tạo nhánh riêng và mở Pull Request để nhóm trưởng duyệt trước khi gộp vào \texttt{main}.
+\end{enumerate}
+
+\textbf{4. Phân công nhiệm vụ \& Kế hoạch tiếp theo:}
+\begin{itemize}[label=\textbullet]
+    \item Đoàn Việt Đức: 8 API xác thực và đồ thị theo dõi.
+    \item Vũ Minh Châu: 8 API bài viết, bình luận; truy vấn loại a, b, c.
+    \item Nguyễn Tuấn Anh: 8 API hồ sơ người dùng và quản trị; truy vấn loại d, e, h.
+    \item Nguyễn Trung Nguyên: 7 API tương tác và bảng tin; truy vấn loại f, g.
+    \item Hạn backend: thứ Sáu 13/11/2026. Phần lý thuyết vẫn đẩy lên vào thứ Sáu 06/11.
+\end{itemize}
+
+\textbf{5. Kết luận cuộc họp:} Thiết kế cơ sở dữ liệu được nghiệm thu; phần backend được chia cho 4 thành viên.
+\end{tcolorbox}
+
+% ------------------------------------------------------------
+\begin{tcolorbox}[title=\textbf{BIÊN BẢN HỌP NHÓM SỐ 5 -- THỐNG NHẤT KHUNG NỘI DUNG CHUYÊN ĐỀ}]
+\textbf{1. Thời gian \& Địa điểm:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Thời gian:} 19:00 -- 20:00, Thứ Sáu 06/11/2026 (tuần 45).
+    \item \textbf{Hình thức / Địa điểm:} Trực tuyến qua Google Meet.
+    \item \textbf{Thành viên tham dự:} Đoàn Việt Đức (Nhóm trưởng), Vũ Minh Châu, Nguyễn Trung Nguyên, Nguyễn Tuấn Anh, Trần Lê Minh (Đầy đủ 5/5).
+\end{itemize}
+
+\textbf{2. Mục tiêu cuộc họp:}
+\begin{itemize}[label=\textbullet]
+    \item Thống nhất cấu trúc trình bày chung cho 5 chuyên đề.
+    \item Điều chỉnh tiến độ phần lý thuyết.
+\end{itemize}
+
+\textbf{3. Nội dung thảo luận chi tiết:}
+\begin{enumerate}
+    \item Mỗi chuyên đề trình bày theo 4 phần: (1) cơ chế cốt lõi của PostgreSQL và Neo4j, có sơ đồ minh họa; (2) thực nghiệm trên cả 2 DBMS, có số liệu và ảnh output; (3) bảng so sánh; (4) kết luận DBMS phù hợp với ngữ cảnh của đề tài, theo yêu cầu \textit{``compare the results from two DBMSs to conclude which DBMS is suitable''} của đề bài.
+    \item Trần Lê Minh không viết backend nên được giao kiểm thử API.
+    \item Dời hạn nộp phần lý thuyết sang 13/11 để các thành viên chỉnh sửa theo khung mới.
+\end{enumerate}
+
+\textbf{4. Phân công nhiệm vụ \& Kế hoạch tiếp theo:}
+\begin{itemize}[label=\textbullet]
+    \item Trần Lê Minh: kiểm thử API.
+    \item Tất cả thành viên: chỉnh sửa chuyên đề của mình theo khung 4 phần, hạn 13/11/2026.
+\end{itemize}
+
+\textbf{5. Kết luận cuộc họp:} Khung trình bày chung được thống nhất cho cả 5 chuyên đề; hạn phần lý thuyết dời sang 13/11.
+\end{tcolorbox}
+
+% ------------------------------------------------------------
+\begin{tcolorbox}[title=\textbf{BIÊN BẢN HỌP NHÓM SỐ 6 -- RÀ SOÁT TIẾN ĐỘ VÀ YÊU CẦU THUYẾT TRÌNH}]
+\textbf{1. Thời gian \& Địa điểm:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Thời gian:} 15:00 -- 16:00, Thứ Bảy 14/11/2026 (tuần 46).
+    \item \textbf{Hình thức / Địa điểm:} Trực tuyến qua Google Meet.
+    \item \textbf{Thành viên tham dự:} Đoàn Việt Đức (Nhóm trưởng), Vũ Minh Châu, Nguyễn Trung Nguyên, Trần Lê Minh (4/5; vắng: Nguyễn Tuấn Anh).
+\end{itemize}
+
+\textbf{2. Mục tiêu cuộc họp:}
+\begin{itemize}[label=\textbullet]
+    \item Rà soát các phần đã nộp theo hạn 13/11.
+    \item Thống nhất yêu cầu cho buổi thuyết trình.
+\end{itemize}
+
+\textbf{3. Nội dung thảo luận chi tiết:}
+\begin{enumerate}
+    \item Chuyên đề Index của Trần Lê Minh đã nộp qua Pull Request; nhóm trưởng góp ý không dùng \texttt{\textbackslash paragraph} mà dùng tiêu đề có đánh số hoặc chữ in đậm, và phần này đã được sửa lại.
+    \item Rà soát tiến độ: Nguyễn Tuấn Anh chưa có backend và báo cáo; Nguyễn Trung Nguyên chưa có backend; Vũ Minh Châu đang hoàn thiện phần lý thuyết Transaction.
+    \item Yêu cầu thuyết trình: mỗi chuyên đề nhắc lại lý thuyết và demo trực tiếp tại lớp trên 2 DBMS bằng script SQL/Cypher chuẩn bị sẵn; ứng dụng web phải kết nối được cơ sở dữ liệu, đủ yêu cầu chức năng và đủ các loại truy vấn; chuẩn bị slide.
+    \item Mốc thời gian: nộp báo cáo ngày 26/11/2026, thuyết trình ngày 04/12/2026.
+\end{enumerate}
+
+\textbf{4. Phân công nhiệm vụ \& Kế hoạch tiếp theo:}
+\begin{itemize}[label=\textbullet]
+    \item Mỗi thành viên chuẩn bị script demo cho chuyên đề của mình và trình bày kết quả trong báo cáo.
+    \item Các thành viên còn thiếu hoàn thiện backend trước để nhóm dựng frontend và kiểm thử API.
+\end{itemize}
+
+\textbf{5. Kết luận cuộc họp:} Các mốc 26/11 và 04/12 được thống nhất. Một số phần việc còn chậm so với kế hoạch và cần được ưu tiên.
+\end{tcolorbox}
+
+% ------------------------------------------------------------
+\begin{tcolorbox}[title=\textbf{BIÊN BẢN HỌP NHÓM SỐ 7 -- TỔNG HỢP VÀ PHÂN CÔNG HOÀN THIỆN BÁO CÁO}]
+\textbf{1. Thời gian \& Địa điểm:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Thời gian:} 16:00 -- 17:00, Thứ Ba 17/11/2026 (tuần 47).
+    \item \textbf{Hình thức / Địa điểm:} Trực tuyến qua Google Meet.
+    \item \textbf{Thành viên tham dự:} Đoàn Việt Đức (Nhóm trưởng), Vũ Minh Châu, Nguyễn Trung Nguyên, Trần Lê Minh (4/5; vắng: Nguyễn Tuấn Anh).
+\end{itemize}
+
+\textbf{2. Mục tiêu cuộc họp:}
+\begin{itemize}[label=\textbullet]
+    \item Tổng hợp các phần đã hoàn thành vào nhánh \texttt{main}.
+    \item Phân công các phần còn lại của báo cáo trước hạn nộp 26/11.
+\end{itemize}
+
+\textbf{3. Nội dung thảo luận chi tiết:}
+\begin{enumerate}
+    \item Gộp vào \texttt{main} các Pull Request: chuyên đề Index (\#2), Concurrency Control (\#4), API bài viết và bình luận (\#5), Query Processing (\#6).
+    \item Nhóm trưởng yêu cầu Nguyễn Trung Nguyên bổ sung các phần còn thiếu trong báo cáo.
+    \item Nhóm trưởng thông báo Nguyễn Tuấn Anh đã rút khỏi môn học (Nguyễn Tuấn Anh xác nhận qua tin nhắn nhóm cùng ngày).
+    \item Phân công viết biên bản họp nhóm (chương 5) và chương 6 của báo cáo.
+\end{enumerate}
+
+\textbf{4. Phân công nhiệm vụ \& Kế hoạch tiếp theo:}
+\begin{itemize}[label=\textbullet]
+    \item Trần Lê Minh: biên bản họp nhóm và chương 6 (Kết luận \& Tự đánh giá), đẩy trực tiếp lên \texttt{main}, hạn tối thứ Năm 19/11/2026.
+    \item Nguyễn Trung Nguyên: bổ sung các phần còn thiếu trong báo cáo.
+\end{itemize}
+
+\textbf{5. Kết luận cuộc họp:} Phần lớn nội dung đã được gộp vào \texttt{main}. Từ buổi này nhóm còn 4 thành viên; các phần việc của Nguyễn Tuấn Anh sẽ được nhóm trưởng phân công lại. Hạn nộp báo cáo vẫn là 26/11/2026.
 \end{tcolorbox}
