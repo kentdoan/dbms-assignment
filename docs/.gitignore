@@ -1,7 +1,11 @@
-# File rác sinh ra khi compile (không cần lưu)
+# Thu muc output bien dich LaTeX
+build/
+
+# File rac sinh ra khi compile (khong can luu)
 *.aux
 *.bbl
 *.blg
+*.bcf
 *.log
 *.out
 *.toc
@@ -9,14 +13,20 @@
 *.lof
 *.fls
 *.fdb_latexmk
+*.idx
+*.ilg
+*.ind
+*.run.xml
 *.synctex.gz
 *.nav
 *.snm
 *.vrb
 
-# File tạm của editor
+# File tam cua editor
 .vscode/
+.idea/
 *.swp
+*.swo
 
-# File PDF (Tùy chọn: Nếu muốn lưu cả file PDF kết quả lên Git thì xóa dòng dưới đi)
+# File PDF ket qua bien dich
 *.pdf
