@@ -18,45 +18,237 @@ export class UserService {
     private readonly neo4j: Neo4jService,
   ) {}
 
+  private getPagination(query: PaginationDto) {
+    const pageIndex = query.pageIndex ?? 1;
+    const pageSize = query.pageSize ?? 10;
+
+    if (
+      !Number.isSafeInteger(pageIndex) ||
+      pageIndex < 1 ||
+      !Number.isSafeInteger(pageSize) ||
+      pageSize < 1
+    ) {
+      throw new BadRequestException('Thông tin phân trang không hợp lệ');
+    }
+
+    const skip = (pageIndex - 1) * pageSize;
+    if (!Number.isSafeInteger(skip)) {
+      throw new BadRequestException('Thông tin phân trang không hợp lệ');
+    }
+
+    return { pageIndex, pageSize, skip };
+  }
+
   /**
-   * [Nguyễn Tuấn Anh] Lấy hồ sơ công khai của người dùng
+   * [Đoàn Việt Đức] Lấy hồ sơ công khai của người dùng
    */
   async getProfile(targetUserId: number, currentUserId?: number) {
-    // TODO: [Nguyễn Tuấn Anh] Lấy thông tin user từ PostgreSQL, đếm posts, followers, following
-    return null;
-  }
+    const user = await this.prisma.users.findUnique({
+      where: { id: targetUserId },
+      select: {
+        id: true,
+        username: true,
+        full_name: true,
+        avatar_url: true,
+        bio: true,
+        _count: {
+          select: {
+            posts: { where: { status: 'active' } },
+            followers: true,
+            following: true,
+          },
+        },
+      },
+    });
 
-  /**
-   * [Nguyễn Tuấn Anh] Cập nhật thông tin hồ sơ của bản thân
-   */
-  async updateProfile(userId: number, dto: UpdateUserDto) {
-    // TODO: [Nguyễn Tuấn Anh] Thực hiện UPDATE vào bảng users trong PostgreSQL
-    return null;
-  }
+    if (!user) {
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
 
-  /**
-   * [Nguyễn Tuấn Anh] Lấy danh sách người theo dõi (Followers)
-   */
-  async getFollowers(userId: number, query: PaginationDto) {
-    // TODO: [Nguyễn Tuấn Anh] Truy vấn bảng follows (WHERE followee_id = userId) có phân trang
+    let isFollowing = false;
+    if (currentUserId && currentUserId !== targetUserId) {
+      const existingFollow = await this.prisma.follows.findUnique({
+        where: {
+          follower_id_followee_id: {
+            follower_id: currentUserId,
+            followee_id: targetUserId,
+          },
+        },
+        select: { follower_id: true },
+      });
+      isFollowing = Boolean(existingFollow);
+    }
+
     return {
-      items: [],
-      total: 0,
-      pageIndex: query.pageIndex ?? 1,
-      pageSize: query.pageSize ?? 10,
+      id: user.id,
+      username: user.username,
+      full_name: user.full_name,
+      avatar_url: user.avatar_url,
+      bio: user.bio,
+      postsCount: user._count.posts,
+      followersCount: user._count.followers,
+      followingCount: user._count.following,
+      isFollowing,
     };
   }
 
   /**
-   * [Nguyễn Tuấn Anh] Lấy danh sách đang theo dõi (Following)
+   * [Đoàn Việt Đức] Cập nhật thông tin hồ sơ của bản thân
+   */
+  async updateProfile(userId: number, dto: UpdateUserDto) {
+    const existingUser = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        full_name: true,
+        avatar_url: true,
+        bio: true,
+      },
+    });
+
+    if (!existingUser) {
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
+
+    const updateData: {
+      full_name?: string;
+      avatar_url?: string;
+      bio?: string;
+    } = {};
+
+    if (dto.full_name !== undefined) {
+      updateData.full_name = dto.full_name;
+    }
+    if (dto.avatar_url !== undefined) {
+      updateData.avatar_url = dto.avatar_url;
+    }
+    if (dto.bio !== undefined) {
+      updateData.bio = dto.bio;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      return existingUser;
+    }
+
+    return this.prisma.users.update({
+      where: { id: userId },
+      data: updateData,
+      select: {
+        id: true,
+        username: true,
+        full_name: true,
+        avatar_url: true,
+        bio: true,
+      },
+    });
+  }
+
+  /**
+   * [Đoàn Việt Đức] Lấy danh sách người theo dõi (Followers)
+   */
+  async getFollowers(userId: number, query: PaginationDto) {
+    const { pageIndex, pageSize, skip } = this.getPagination(query);
+
+    const targetUser = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+
+    if (!targetUser) {
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
+
+    const keyword = query.keyword?.trim();
+    const where: any = { followee_id: userId };
+    if (keyword) {
+      where.follower = {
+        OR: [
+          { username: { contains: keyword, mode: 'insensitive' } },
+          { full_name: { contains: keyword, mode: 'insensitive' } },
+        ],
+      };
+    }
+
+    const [total, rows] = await Promise.all([
+      this.prisma.follows.count({ where }),
+      this.prisma.follows.findMany({
+        where,
+        select: {
+          follower: {
+            select: {
+              id: true,
+              username: true,
+              full_name: true,
+              avatar_url: true,
+            },
+          },
+        },
+        orderBy: { follower_id: 'asc' },
+        skip,
+        take: pageSize,
+      }),
+    ]);
+
+    return {
+      total,
+      pageIndex,
+      pageSize,
+      items: rows.map((row) => row.follower),
+    };
+  }
+
+  /**
+   * [Đoàn Việt Đức] Lấy danh sách đang theo dõi (Following)
    */
   async getFollowing(userId: number, query: PaginationDto) {
-    // TODO: [Nguyễn Tuấn Anh] Truy vấn bảng follows (WHERE follower_id = userId) có phân trang
+    const { pageIndex, pageSize, skip } = this.getPagination(query);
+
+    const targetUser = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+
+    if (!targetUser) {
+      throw new NotFoundException('Không tìm thấy người dùng');
+    }
+
+    const keyword = query.keyword?.trim();
+    const where: any = { follower_id: userId };
+    if (keyword) {
+      where.followee = {
+        OR: [
+          { username: { contains: keyword, mode: 'insensitive' } },
+          { full_name: { contains: keyword, mode: 'insensitive' } },
+        ],
+      };
+    }
+
+    const [total, rows] = await Promise.all([
+      this.prisma.follows.count({ where }),
+      this.prisma.follows.findMany({
+        where,
+        select: {
+          followee: {
+            select: {
+              id: true,
+              username: true,
+              full_name: true,
+              avatar_url: true,
+            },
+          },
+        },
+        orderBy: { followee_id: 'asc' },
+        skip,
+        take: pageSize,
+      }),
+    ]);
+
     return {
-      items: [],
-      total: 0,
-      pageIndex: query.pageIndex ?? 1,
-      pageSize: query.pageSize ?? 10,
+      total,
+      pageIndex,
+      pageSize,
+      items: rows.map((row) => row.followee),
     };
   }
 
@@ -64,7 +256,9 @@ export class UserService {
    * [Đoàn Việt Đức] Gợi ý bạn bè Friend-of-Friends qua đồ thị Neo4j
    */
   async getSuggestions(userId: number, limit: number = 5) {
-    const safeLimit = Number.isInteger(limit) && limit > 0 ? limit : 5;
+    if (!Number.isSafeInteger(limit) || limit < 1) {
+      throw new BadRequestException('Giới hạn gợi ý phải là số nguyên dương');
+    }
 
     const toNativeNumber = (val: any): number => {
       if (val === null || val === undefined) return 0;
@@ -89,7 +283,7 @@ export class UserService {
        LIMIT $limit`,
       {
         userId: neo4j.int(userId),
-        limit: neo4j.int(safeLimit),
+        limit: neo4j.int(limit),
       },
     );
 
@@ -116,15 +310,20 @@ export class UserService {
 
     const userMap = new Map(users.map((u) => [u.id, u]));
 
-    return suggestions.map((item) => {
+    return suggestions.flatMap((item) => {
       const profile = userMap.get(item.userId);
-      return {
-        userId: item.userId,
-        username: profile?.username ?? item.username ?? '',
-        full_name: profile?.full_name ?? null,
-        avatar_url: profile?.avatar_url ?? null,
-        mutualFollowersCount: item.mutualFollowersCount,
-      };
+      if (!profile) {
+        return [];
+      }
+      return [
+        {
+          userId: item.userId,
+          username: profile.username || item.username || '',
+          full_name: profile.full_name,
+          avatar_url: profile.avatar_url,
+          mutualFollowersCount: item.mutualFollowersCount,
+        },
+      ];
     });
   }
 

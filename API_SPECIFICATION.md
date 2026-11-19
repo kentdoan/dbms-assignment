@@ -2,9 +2,6 @@
 
 > **Dự án:** instaBK - Hệ thống mạng xã hội chia sẻ hình ảnh & kết nối bạn bè  
 > **Môn học:** Hệ thống Quản trị Cơ sở Dữ liệu (DBMS - CO2013) - HK261  
-> **Kiến trúc:** Polyglot Persistence (PostgreSQL 17 + Neo4j 5.26 Bolt Driver + NestJS 11 TypeScript)  
-> **Chuẩn Response Envelope:** Kế thừa từ `cybersoft-capstone-backend`  
-> **Kế hoạch phân công công việc & Git Branch:** Chi tiết xem tại [tasks.md](file:///home/kent/code/dbms-assignment/tasks.md)  
 
 ---
 

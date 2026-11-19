@@ -14,7 +14,7 @@ import { PaginationDto } from '../common/dto/pagination.dto.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { ResponseMessage } from '../common/decorators/response-message.decorator.js';
 
-@ApiTags('Admin Module [Nguyễn Tuấn Anh]')
+@ApiTags('Admin Module [Đoàn Việt Đức]')
 @ApiBearerAuth()
 @Roles('admin')
 @Controller('admin')
@@ -22,7 +22,7 @@ export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
   @Get('users')
-  @ApiOperation({ summary: '[Nguyễn Tuấn Anh] Lấy danh sách tất cả tài khoản trong hệ thống' })
+  @ApiOperation({ summary: '[Đoàn Việt Đức] Lấy danh sách tất cả tài khoản trong hệ thống' })
   @ApiResponse({ status: 200, description: 'Lấy danh sách thành công' })
   @ApiResponse({ status: 403, description: 'Chỉ Admin mới có quyền truy cập' })
   @ResponseMessage('Lấy danh sách người dùng thành công')
@@ -31,7 +31,7 @@ export class AdminController {
   }
 
   @Patch('users/:id/status')
-  @ApiOperation({ summary: '[Nguyễn Tuấn Anh] Khóa hoặc mở khóa tài khoản người dùng' })
+  @ApiOperation({ summary: '[Đoàn Việt Đức] Khóa hoặc mở khóa tài khoản người dùng' })
   @ApiParam({ name: 'id', description: 'ID tài khoản (Account ID)', type: Number })
   @ApiResponse({ status: 200, description: 'Cập nhật trạng thái thành công' })
   @ApiResponse({ status: 403, description: 'Không có quyền Admin' })
@@ -45,7 +45,7 @@ export class AdminController {
   }
 
   @Get('posts')
-  @ApiOperation({ summary: '[Nguyễn Tuấn Anh] Quản lý danh sách bài viết toàn hệ thống' })
+  @ApiOperation({ summary: '[Đoàn Việt Đức] Quản lý danh sách bài viết toàn hệ thống' })
   @ApiResponse({ status: 200, description: 'Lấy danh sách bài viết thành công' })
   @ApiResponse({ status: 403, description: 'Không có quyền Admin' })
   @ResponseMessage('Lấy danh sách bài viết quản trị thành công')
@@ -54,7 +54,7 @@ export class AdminController {
   }
 
   @Get('analytics/overview')
-  @ApiOperation({ summary: '[Nguyễn Tuấn Anh] Thống kê tổng quan hệ thống (PostgreSQL Aggregations)' })
+  @ApiOperation({ summary: '[Đoàn Việt Đức] Thống kê tổng quan hệ thống (PostgreSQL Aggregations)' })
   @ApiResponse({ status: 200, description: 'Lấy báo cáo thống kê thành công' })
   @ApiResponse({ status: 403, description: 'Không có quyền Admin' })
   @ResponseMessage('Lấy dữ liệu thống kê tổng quan thành công')

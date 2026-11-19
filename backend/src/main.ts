@@ -29,7 +29,7 @@ async function bootstrap() {
     .setTitle('instaBK Social Network Backend API')
     .setDescription(
       'Hệ thống API backend cho Mạng xã hội instaBK (BTL DBMS HK261 L01).\n' +
-      'Kiến trúc Polyglot Persistence: PostgreSQL 17 (Prisma ORM) & Neo4j 5.26 (Bolt Driver).'
+      'Kiến trúc Polyglot Persistence: PostgreSQL 18 (Prisma ORM) & Neo4j 5.26 LTS (Bolt Driver).'
     )
     .setVersion('1.0')
     .addBearerAuth(

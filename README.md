@@ -6,8 +6,8 @@ Dự án Bài tập lớn môn **Hệ Quản trị Cơ sở Dữ liệu (DBMS)**
 * **Kiến trúc:** 3-Tier Polyglot Persistence Architecture:
   * **Frontend:** React SPA *(chuẩn bị tích hợp)*
   * **Backend:** NestJS 11 TypeScript (REST API)
-  * **Relational Database:** PostgreSQL 17 (Prisma ORM)
-  * **Graph Database:** Neo4j 5.26 (Bolt Driver)
+  * **Relational Database:** PostgreSQL 18 (Prisma ORM)
+  * **Graph Database:** Neo4j 5.26 LTS (Bolt Driver)
 
 ---
 

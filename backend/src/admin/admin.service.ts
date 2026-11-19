@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PaginationDto } from '../common/dto/pagination.dto.js';
 import { UpdateAdminDto } from './dto/update-admin.dto.js';
@@ -7,52 +11,232 @@ import { UpdateAdminDto } from './dto/update-admin.dto.js';
 export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private getPagination(query: PaginationDto) {
+    const pageIndex = query.pageIndex ?? 1;
+    const pageSize = query.pageSize ?? 10;
+
+    if (
+      !Number.isSafeInteger(pageIndex) ||
+      pageIndex < 1 ||
+      !Number.isSafeInteger(pageSize) ||
+      pageSize < 1
+    ) {
+      throw new BadRequestException('Thông tin phân trang không hợp lệ');
+    }
+
+    const skip = (pageIndex - 1) * pageSize;
+    if (!Number.isSafeInteger(skip)) {
+      throw new BadRequestException('Thông tin phân trang không hợp lệ');
+    }
+
+    return { pageIndex, pageSize, skip };
+  }
+
   /**
-   * [Nguyễn Tuấn Anh] Lấy danh sách tất cả tài khoản người dùng
+   * [Đoàn Việt Đức] Lấy danh sách tất cả tài khoản người dùng
    */
   async getUsers(query: PaginationDto) {
-    // TODO: [Nguyễn Tuấn Anh] Truy vấn bảng accounts JOIN users có phân trang và lọc theo email/username
+    const { pageIndex, pageSize, skip } = this.getPagination(query);
+    const keyword = query.keyword?.trim();
+
+    const where: any = {};
+    if (keyword) {
+      const normalized = keyword.toLowerCase();
+      const orConditions: any[] = [
+        { email: { contains: keyword, mode: 'insensitive' } },
+        { user: { username: { contains: keyword, mode: 'insensitive' } } },
+        { user: { full_name: { contains: keyword, mode: 'insensitive' } } },
+      ];
+
+      if (normalized === 'active' || normalized === 'banned') {
+        orConditions.push({ status: normalized });
+      }
+      if (normalized === 'user' || normalized === 'admin') {
+        orConditions.push({ role: normalized });
+      }
+
+      where.OR = orConditions;
+    }
+
+    const [total, items] = await Promise.all([
+      this.prisma.accounts.count({ where }),
+      this.prisma.accounts.findMany({
+        where,
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          status: true,
+          created_at: true,
+          user_id: true,
+          user: {
+            select: {
+              id: true,
+              username: true,
+              full_name: true,
+              avatar_url: true,
+              bio: true,
+            },
+          },
+        },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        skip,
+        take: pageSize,
+      }),
+    ]);
+
     return {
-      items: [],
-      total: 0,
-      pageIndex: query.pageIndex ?? 1,
-      pageSize: query.pageSize ?? 10,
+      total,
+      pageIndex,
+      pageSize,
+      items,
     };
   }
 
   /**
-   * [Nguyễn Tuấn Anh] Khóa hoặc kích hoạt lại tài khoản người dùng
+   * [Đoàn Việt Đức] Khóa hoặc kích hoạt lại tài khoản người dùng
    */
   async updateUserStatus(accountId: number, dto: UpdateAdminDto) {
-    // TODO: [Nguyễn Tuấn Anh] Thực hiện UPDATE status trên bảng accounts
-    return null;
-  }
+    if (!dto.status) {
+      throw new BadRequestException('Trạng thái không được để trống');
+    }
 
-  /**
-   * [Nguyễn Tuấn Anh] Quản lý danh sách bài viết toàn hệ thống
-   */
-  async getPosts(query: PaginationDto) {
-    // TODO: [Nguyễn Tuấn Anh] Truy vấn bảng posts toàn hệ thống (bao gồm bài viết active và banned)
+    const account = await this.prisma.accounts.findUnique({
+      where: { id: accountId },
+      select: { id: true },
+    });
+
+    if (!account) {
+      throw new NotFoundException('Không tìm thấy tài khoản');
+    }
+
+    const updated = await this.prisma.accounts.update({
+      where: { id: accountId },
+      data: { status: dto.status },
+      select: {
+        id: true,
+        email: true,
+        status: true,
+      },
+    });
+
     return {
-      items: [],
-      total: 0,
-      pageIndex: query.pageIndex ?? 1,
-      pageSize: query.pageSize ?? 10,
+      id: updated.id,
+      email: updated.email,
+      status: updated.status,
+      message: `Đã cập nhật trạng thái tài khoản thành ${updated.status}`,
     };
   }
 
   /**
-   * [Nguyễn Tuấn Anh] Thống kê tổng quan Dashboard (PostgreSQL Aggregations)
+   * [Đoàn Việt Đức] Quản lý danh sách bài viết toàn hệ thống
+   */
+  async getPosts(query: PaginationDto) {
+    const { pageIndex, pageSize, skip } = this.getPagination(query);
+    const keyword = query.keyword?.trim();
+
+    const where: any = {};
+    if (keyword) {
+      const normalized = keyword.toLowerCase();
+      const orConditions: any[] = [
+        { caption: { contains: keyword, mode: 'insensitive' } },
+        { user: { username: { contains: keyword, mode: 'insensitive' } } },
+        { user: { full_name: { contains: keyword, mode: 'insensitive' } } },
+        {
+          tagged_with: {
+            some: {
+              hashtag: { tag_name: { contains: keyword, mode: 'insensitive' } },
+            },
+          },
+        },
+      ];
+
+      if (normalized === 'active' || normalized === 'banned') {
+        orConditions.push({ status: normalized });
+      }
+
+      where.OR = orConditions;
+    }
+
+    const [total, posts] = await Promise.all([
+      this.prisma.posts.count({ where }),
+      this.prisma.posts.findMany({
+        where,
+        include: {
+          user: {
+            select: {
+              id: true,
+              username: true,
+              full_name: true,
+              avatar_url: true,
+            },
+          },
+          tagged_with: {
+            include: {
+              hashtag: { select: { id: true, tag_name: true } },
+            },
+          },
+          _count: { select: { likes: true, comments: true } },
+        },
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        skip,
+        take: pageSize,
+      }),
+    ]);
+
+    const items = posts.map((post) => ({
+      id: post.id,
+      caption: post.caption,
+      image_url: post.image_url,
+      status: post.status,
+      created_at: post.created_at,
+      user: post.user,
+      hashtags: post.tagged_with.map((tw) => tw.hashtag.tag_name),
+      likesCount: post._count.likes,
+      commentsCount: post._count.comments,
+    }));
+
+    return {
+      total,
+      pageIndex,
+      pageSize,
+      items,
+    };
+  }
+
+  /**
+   * [Đoàn Việt Đức] Thống kê tổng quan Dashboard (PostgreSQL Aggregations)
    */
   async getAnalyticsOverview() {
-    // TODO: [Nguyễn Tuấn Anh] Sử dụng các hàm tổng hợp COUNT(*) từ accounts, posts, comments, likes
+    const [accountGroups, totalPosts, totalComments, totalLikes] =
+      await Promise.all([
+        this.prisma.accounts.groupBy({
+          by: ['status'],
+          _count: { _all: true },
+        }),
+        this.prisma.posts.count(),
+        this.prisma.comments.count(),
+        this.prisma.likes.count(),
+      ]);
+
+    let totalActiveUsers = 0;
+    let totalBannedUsers = 0;
+
+    for (const group of accountGroups) {
+      if (group.status === 'active') {
+        totalActiveUsers = group._count._all;
+      } else if (group.status === 'banned') {
+        totalBannedUsers = group._count._all;
+      }
+    }
+
     return {
-      totalUsers: 0,
-      totalActiveUsers: 0,
-      totalBannedUsers: 0,
-      totalPosts: 0,
-      totalComments: 0,
-      totalLikes: 0,
+      totalUsers: totalActiveUsers + totalBannedUsers,
+      totalActiveUsers,
+      totalBannedUsers,
+      totalPosts,
+      totalComments,
+      totalLikes,
     };
   }
 }

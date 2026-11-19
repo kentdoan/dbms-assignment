@@ -86,15 +86,9 @@ export class AuthService {
       throw error;
     }
 
-    const payload = {
-      id: newAccount.id,
-      userId: newUser.id,
-      email: newAccount.email,
-      role: newAccount.role,
-      username: newUser.username,
-    };
-    const accessToken = this.jwtService.sign(payload);
-    const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
+    const { accessToken, refreshToken } = this.signTokenPair(
+      this.buildJwtPayload(newAccount, newUser),
+    );
 
     return {
       accessToken,
@@ -133,15 +127,9 @@ export class AuthService {
       );
     }
 
-    const payload = {
-      id: account.id,
-      userId: account.user.id,
-      email: account.email,
-      role: account.role,
-      username: account.user.username,
-    };
-    const accessToken = this.jwtService.sign(payload);
-    const refreshToken = this.jwtService.sign(payload, { expiresIn: '7d' });
+    const { accessToken, refreshToken } = this.signTokenPair(
+      this.buildJwtPayload(account, account.user),
+    );
 
     return {
       accessToken,
@@ -166,14 +154,7 @@ export class AuthService {
       );
     }
 
-    let payload: any;
-    try {
-      payload = this.jwtService.verify(dto.refreshToken);
-    } catch {
-      throw new UnauthorizedException(
-        'Refresh token không hợp lệ hoặc đã hết hạn',
-      );
-    }
+    const payload = this.verifyRefreshToken(dto.refreshToken);
 
     const account = await this.prisma.accounts.findUnique({
       where: { id: payload.id },
@@ -186,15 +167,9 @@ export class AuthService {
       );
     }
 
-    const newPayload = {
-      id: account.id,
-      userId: account.user.id,
-      email: account.email,
-      role: account.role,
-      username: account.user.username,
-    };
-
-    const accessToken = this.jwtService.sign(newPayload);
+    const accessToken = this.signAccessToken(
+      this.buildJwtPayload(account, account.user),
+    );
 
     return { accessToken };
   }
@@ -212,16 +187,9 @@ export class AuthService {
     }
 
     if (refreshToken) {
-      let payload: any;
-      try {
-        payload = this.jwtService.verify(refreshToken);
-      } catch {
-        throw new UnauthorizedException(
-          'Refresh token không hợp lệ hoặc đã hết hạn',
-        );
-      }
+      const payload = this.verifyRefreshToken(refreshToken);
 
-      if ((payload.userId || payload.id) !== userId) {
+      if (payload.userId !== userId) {
         throw new UnauthorizedException(
           'Refresh token không thuộc về tài khoản hiện tại',
         );
@@ -231,6 +199,51 @@ export class AuthService {
     }
 
     return { success: true };
+  }
+
+  private buildJwtPayload(
+    account: { id: number; email: string; role: string },
+    user: { id: number; username: string },
+  ) {
+    return {
+      id: account.id,
+      userId: user.id,
+      email: account.email,
+      role: account.role,
+      username: user.username,
+    };
+  }
+
+  private signAccessToken(payload: ReturnType<AuthService['buildJwtPayload']>) {
+    return this.jwtService.sign({ ...payload, tokenType: 'access' });
+  }
+
+  private signTokenPair(payload: ReturnType<AuthService['buildJwtPayload']>) {
+    const accessToken = this.signAccessToken(payload);
+    const refreshToken = this.jwtService.sign(
+      { ...payload, tokenType: 'refresh' },
+      { expiresIn: '7d' },
+    );
+    return { accessToken, refreshToken };
+  }
+
+  private verifyRefreshToken(token: string): any {
+    let payload: any;
+    try {
+      payload = this.jwtService.verify(token);
+    } catch {
+      throw new UnauthorizedException(
+        'Refresh token không hợp lệ hoặc đã hết hạn',
+      );
+    }
+
+    if (payload?.tokenType !== 'refresh') {
+      throw new UnauthorizedException(
+        'Refresh token không hợp lệ hoặc đã hết hạn',
+      );
+    }
+
+    return payload;
   }
 
   /**

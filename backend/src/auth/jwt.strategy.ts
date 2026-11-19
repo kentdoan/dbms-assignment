@@ -1,11 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         (request: any) => {
@@ -22,12 +30,38 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
+    if (!payload?.id || payload.tokenType !== 'access') {
+      throw new UnauthorizedException('Access token không hợp lệ');
+    }
+
+    const account = await this.prisma.accounts.findUnique({
+      where: { id: payload.id },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        status: true,
+        user_id: true,
+        user: { select: { username: true } },
+      },
+    });
+
+    if (!account) {
+      throw new UnauthorizedException('Không tìm thấy thông tin tài khoản');
+    }
+
+    if (account.status === 'banned') {
+      throw new ForbiddenException(
+        'Tài khoản của bạn đã bị khóa bởi Quản trị viên',
+      );
+    }
+
     return {
-      accountId: payload.id,
-      userId: payload.userId || payload.id,
-      email: payload.email,
-      role: payload.role || 'user',
-      username: payload.username,
+      accountId: account.id,
+      userId: account.user_id,
+      email: account.email,
+      role: account.role,
+      username: account.user.username,
     };
   }
 }
