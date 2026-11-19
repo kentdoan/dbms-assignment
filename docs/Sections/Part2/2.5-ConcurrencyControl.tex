@@ -133,12 +133,12 @@ PostgreSQL hiện thực \textbf{3 mức cô lập thực tế} (\texttt{READ UN
 
 \begin{table}[htbp]
 \centering
-\caption{Các mức cô lập và khả năng ngăn chặn dị thường trong PostgreSQL 17.}
+\caption{Các mức cô lập và khả năng ngăn chặn dị thường trong PostgreSQL 18.}
 \label{tab:pg_isolation}
 \renewcommand{\arraystretch}{1.25}
 \setlength{\tabcolsep}{4pt}
 \footnotesize
-\begin{tabular}{|p{2.9cm}|p{2.95cm}|>{\centering\arraybackslash}p{1.45cm}|>{\centering\arraybackslash}p{1.95cm}|>{\centering\arraybackslash}p{1.95cm}|>{\centering\arraybackslash}p{1.95cm}|}
+\begin{tabular}{|p{2.8cm}|p{2.8cm}|>{\centering\arraybackslash}p{1.45cm}|>{\centering\arraybackslash}p{1.95cm}|>{\centering\arraybackslash}p{1.95cm}|>{\centering\arraybackslash}p{1.95cm}|}
 \hline
 \textbf{Mức cô lập} & \textbf{Thời điểm Snapshot} & \textbf{Dirty Read} & \textbf{Non-repeatable} & \textbf{Phantom Read} & \textbf{Write-Skew} \\ \hline
 \texttt{READ COMMITTED} & Đầu mỗi câu lệnh SQL & Chặn & Có thể xảy ra & Có thể xảy ra & Có thể xảy ra \\ \hline
@@ -147,7 +147,7 @@ PostgreSQL hiện thực \textbf{3 mức cô lập thực tế} (\texttt{READ UN
 \end{tabular}
 \end{table}
 
-Ở mức \texttt{REPEATABLE READ}, xung đột ghi trên cùng một dòng bị hủy theo luật \textit{First-Committer-Wins} (\texttt{SQLSTATE 40001}), nhưng vẫn có thể xảy ra dị thường \textit{Write-Skew} khi hai giao dịch đọc dữ liệu của nhau rồi ghi trên hai dòng khác nhau. Để chặn triệt để mà vẫn không khóa đọc, mức \texttt{SERIALIZABLE} vận hành cơ chế \textbf{SSI} theo 3 bước:
+Ở mức \texttt{REPEATABLE READ}, xung đột ghi trên cùng một dòng bị hủy theo \textit{First-Committer-Wins} (\texttt{SQLSTATE 40001}), nhưng vẫn có thể xảy ra dị thường \textit{Write-Skew} khi hai giao dịch đọc dữ liệu của nhau rồi ghi trên hai dòng khác nhau. Để chặn triệt để mà vẫn không khóa đọc, mức \texttt{SERIALIZABLE} vận hành cơ chế \textbf{SSI} theo 3 bước:
 \begin{enumerate}
     \item \textbf{Ghi nhận đọc bằng \texttt{SIReadLock}:} Mọi đối tượng được đọc (dòng, trang chỉ mục hoặc toàn bảng) được gắn khóa \texttt{SIReadLock} không gây chặn. Nếu dùng \textit{Sequential Scan}, \texttt{SIReadLock} đặt trên toàn bảng nên dễ gây hủy nhầm.
     \item \textbf{Phát hiện \texttt{rw-conflict}:} Khi có thao tác ghi, hệ thống đối chiếu các \texttt{SIReadLock} hiện có để ghi nhận cặp phụ thuộc đọc--ghi giữa hai giao dịch.
@@ -201,7 +201,7 @@ Vì MVCC chỉ giải quyết xung đột Đọc--Ghi, PostgreSQL vẫn dùng kh
 
 \begin{table}[htbp]
 \centering
-\caption{Ma trận xung đột các chế độ Khóa mức dòng trong PostgreSQL 17 (X = Xung đột).}
+\caption{Ma trận xung đột các chế độ Khóa mức dòng trong PostgreSQL 18 (X = Xung đột).}
 \label{tab:pg_row_locks}
 \renewcommand{\arraystretch}{1.2}
 \setlength{\tabcolsep}{4.5pt}

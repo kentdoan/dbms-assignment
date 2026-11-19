@@ -109,21 +109,83 @@ RETURNING id, caption, image_url, status, user_id, created_at;
 \noindent\textbf{Giải thích cơ chế hoạt động:}
 \begin{itemize}[label=\textbullet]
     \item \textbf{Mệnh đề \texttt{SET caption = :newCaption}:} Chỉ định trường duy nhất được phép thay đổi, ngăn chặn việc can thiệp trái phép vào các cột nhạy cảm khác như \texttt{user\_id}, \texttt{status} hay \texttt{created\_at}.
-    \item \textbf{Kiểm soát điều kiện cập nhật:} Mệnh đề \texttt{WHERE id = :postId AND user\_id = :currentUserId AND status = 'active'} đảm bảo bài viết phải đang hoạt động và người thực hiện phải là chính chủ. Nếu vi phạm, truy vấn không làm thay đổi bản ghi nào, giúp tầng Backend phân biệt để trả về mã lỗi \texttt{403 Forbidden} hoặc \texttt{404 Not Found}.
+    \item \textbf{Kiểm soát điều kiện cập nhật:} Mệnh đề \texttt{WHERE id =} \texttt{:postId} \texttt{AND user\_id = :currentUserId} \texttt{AND status = 'active'} đảm bảo bài viết phải đang hoạt động và người thực hiện phải là chính chủ. Nếu vi phạm, truy vấn không làm thay đổi bản ghi nào, giúp tầng Backend phân biệt để trả về mã lỗi \texttt{403 Forbidden} hoặc \texttt{404 Not Found}.
     \item \textbf{Mệnh đề \texttt{RETURNING}:} Trả về trạng thái dữ liệu mới nhất của bản ghi sau cập nhật ngay trong một chu kỳ truy vấn (\textit{Single Round-Trip}), giúp Backend lập tức đóng gói vào DTO phản hồi mà không tốn thêm tài nguyên thực hiện câu \texttt{SELECT} bổ sung.
 \end{itemize}
 
 \subsubsection{Loại d --- Truy vấn với Điều kiện Đơn (Single Condition)}
-\noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Tuấn Anh} \\
+\noindent\textbf{Thành viên phụ trách:} \textit{Đoàn Việt Đức} \\
 \noindent\textbf{API tương ứng:} \texttt{GET /api/users/:id} (Lấy thông tin hồ sơ người dùng)
 
-% [Thành viên phụ trách: Nguyễn Tuấn Anh - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+\noindent\textbf{Bối cảnh nghiệp vụ:} Khi người dùng xem trang cá nhân công khai của một thành viên bất kỳ, hệ thống cần truy xuất thông tin hồ sơ từ bảng \texttt{users} theo mã định danh duy nhất \texttt{id}, đồng thời thống kê nhanh số lượng bài viết đang hiển thị, số người theo dõi và số người đang theo dõi.
+
+\begin{tcolorbox}[title=\textbf{Truy vấn Điều kiện Đơn lấy Hồ sơ Người dùng}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, showstringspaces=false, frame=none, breaklines=true, morekeywords={SELECT,FROM,WHERE,AND,AS}]
+-- Lay ho so cong khai cua nguoi dung theo khoa chinh id
+SELECT u.id,
+       u.username,
+       u.full_name,
+       u.avatar_url,
+       u.bio,
+       (SELECT COUNT(*)::int
+        FROM posts p
+        WHERE p.user_id = u.id AND p.status = 'active') AS posts_count,
+       (SELECT COUNT(*)::int
+        FROM follows f1
+        WHERE f1.followee_id = u.id) AS followers_count,
+       (SELECT COUNT(*)::int
+        FROM follows f2
+        WHERE f2.follower_id = u.id) AS following_count
+FROM users u
+WHERE u.id = :targetUserId;
+\end{lstlisting}
+\end{tcolorbox}
+
+\noindent\textbf{Giải thích cơ chế hoạt động:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Điều kiện đơn trên khóa chính (\texttt{WHERE u.id = :targetUserId}):} Mệnh đề lọc sử dụng một phép so sánh bằng duy nhất trên cột khóa chính \texttt{users.id}. Bộ tối ưu PostgreSQL sử dụng phép quét \textit{Index Scan} trên chỉ mục B-tree mặc định \texttt{users\_pkey} với độ phức tạp $O(\log N)$, định vị tối đa 1 dòng dữ liệu mà không cần quét tuần tự toàn bảng.
+    \item \textbf{Tổng hợp số liệu liên kết:} Ba truy vấn con vô hướng đếm số bài viết hợp lệ (\texttt{status = 'active'}), lượng người theo dõi (\texttt{followee\_id = u.id}) và lượng đang theo dõi (\texttt{follower\_id = u.id}). Nếu không tìm thấy bản ghi nào, Backend trả về mã lỗi \texttt{404 Not Found}.
+\end{itemize}
 
 \subsubsection{Loại e --- Truy vấn với Điều kiện Phức (Composite Condition)}
-\noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Tuấn Anh} \\
+\noindent\textbf{Thành viên phụ trách:} \textit{Đoàn Việt Đức} \\
 \noindent\textbf{API tương ứng:} \texttt{GET /api/admin/users} (Lọc danh sách tài khoản quản trị)
 
-% [Thành viên phụ trách: Nguyễn Tuấn Anh - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+\noindent\textbf{Bối cảnh nghiệp vụ:} Trong giao diện quản trị hệ thống, Quản trị viên cần tra cứu danh sách tài khoản kết hợp đồng thời nhiều điều kiện: tìm kiếm theo từ khóa trên email, tên đăng nhập hoặc họ tên (không phân biệt chữ hoa/thường), lọc theo trạng thái tài khoản (\texttt{active}/\texttt{banned}) và vai trò (\texttt{user}/\texttt{admin}), đồng thời phân trang kết quả.
+
+\begin{tcolorbox}[title=\textbf{Truy vấn Điều kiện Phức lọc Tài khoản Quản trị}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, showstringspaces=false, frame=none, breaklines=true, morekeywords={SELECT,FROM,INNER,JOIN,ON,WHERE,AND,OR,ILIKE,ORDER,BY,DESC,LIMIT,OFFSET}]
+-- Loc danh sach tai khoan ket hop nhieu dieu kien AND / OR va phan trang
+SELECT a.id,
+       a.email,
+       a.role,
+       a.status,
+       a.created_at,
+       a.user_id,
+       u.username,
+       u.full_name,
+       u.avatar_url,
+       u.bio
+FROM accounts a
+INNER JOIN users u ON u.id = a.user_id
+WHERE (
+          a.email ILIKE '%' || :keyword || '%'
+          OR u.username ILIKE '%' || :keyword || '%'
+          OR u.full_name ILIKE '%' || :keyword || '%'
+      )
+  AND a.status = :statusFilter
+  AND a.role = :roleFilter
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT :pageSize
+OFFSET :skip;
+\end{lstlisting}
+\end{tcolorbox}
+
+\noindent\textbf{Giải thích cơ chế hoạt động:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Kết hợp toán tử logic (\texttt{AND} và \texttt{OR}):} Trong PostgreSQL, toán tử \texttt{AND} có độ ưu tiên cao hơn \texttt{OR}. Do đó, cụm điều kiện tìm kiếm từ khóa trên ba cột (\texttt{a.email}, \texttt{u.username}, \texttt{u.full\_name}) bắt buộc phải được bọc trong dấu ngoặc đơn trước khi kết hợp với \texttt{a.status = :statusFilter} và \texttt{a.role = :roleFilter}.
+    \item \textbf{Bảo mật và phân trang ổn định:} Phép chiếu \texttt{SELECT} chủ động loại bỏ cột nhạy cảm \texttt{a.password\_hash}. Mệnh đề \texttt{ORDER BY a.created\_at DESC, a.id DESC} đảm bảo thứ tự sắp xếp nhất quán giữa các trang khi dùng \texttt{LIMIT/OFFSET}, ngay cả khi nhiều tài khoản được tạo tại cùng thời điểm.
+\end{itemize}
 
 \subsubsection{Loại f --- Truy vấn Nối nhiều bảng (Join)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Trung Nguyên} \\
@@ -202,10 +264,37 @@ OFFSET $3;
 
 
 \subsubsection{Loại h --- Truy vấn Sử dụng Hàm Tổng hợp (Aggregate Functions)}
-\noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Tuấn Anh} \\
+\noindent\textbf{Thành viên phụ trách:} \textit{Đoàn Việt Đức} \\
 \noindent\textbf{API tương ứng:} \texttt{GET /api/admin/analytics/overview} (Thống kê số liệu hệ thống)
 
-% [Thành viên phụ trách: Nguyễn Tuấn Anh - Biên soạn câu lệnh SQL thuần và giải thích cơ chế thực thi]
+\noindent\textbf{Bối cảnh nghiệp vụ:} Màn hình Dashboard của Quản trị viên cần hiển thị nhanh các chỉ số tổng quan toàn hệ thống gồm: tổng số tài khoản, số tài khoản đang hoạt động, số tài khoản bị khóa, tổng số bài viết, tổng số bình luận và tổng lượt thích.
+
+\begin{tcolorbox}[title=\textbf{Truy vấn Hàm Tổng hợp Thống kê Dashboard Quản trị}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, showstringspaces=false, frame=none, breaklines=true, morekeywords={SELECT,FROM,COUNT,FILTER,WHERE,AS,GROUP,BY}]
+-- Tong hop so luong tai khoan theo trang thai bang COUNT + GROUP BY
+SELECT status,
+       COUNT(*)::int AS total
+FROM accounts
+GROUP BY status;
+
+-- Hoac gom tat ca chi so Dashboard trong mot truy van voi FILTER (WHERE ...)
+SELECT
+    (SELECT COUNT(*)::int FROM accounts) AS "totalUsers",
+    (SELECT COUNT(*) FILTER (WHERE status = 'active')::int
+     FROM accounts) AS "totalActiveUsers",
+    (SELECT COUNT(*) FILTER (WHERE status = 'banned')::int
+     FROM accounts) AS "totalBannedUsers",
+    (SELECT COUNT(*)::int FROM posts) AS "totalPosts",
+    (SELECT COUNT(*)::int FROM comments) AS "totalComments",
+    (SELECT COUNT(*)::int FROM likes) AS "totalLikes";
+\end{lstlisting}
+\end{tcolorbox}
+
+\noindent\textbf{Giải thích cơ chế hoạt động:}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Nhóm và đếm theo trạng thái (\texttt{GROUP BY status} \& \texttt{FILTER}):} Ở tầng Backend, Prisma sử dụng truy vấn \texttt{groupBy} tương ứng với \texttt{SELECT status, COUNT(*) FROM accounts GROUP BY status} để quét bảng \texttt{accounts} đúng một lần thay vì tách hai truy vấn đếm riêng cho \texttt{active} và \texttt{banned}. Khi viết bằng SQL thuần trên PostgreSQL, mệnh đề chuẩn \texttt{COUNT(*) FILTER (WHERE ...)} cũng đạt hiệu quả tương đương và cho phép tổng hợp nhiều điều kiện trên cùng một lượt quét bảng.
+    \item \textbf{Ép kiểu số nguyên \texttt{::int}:} Trong PostgreSQL, hàm tổng hợp \texttt{COUNT(*)} trả về kiểu \texttt{bigint} (64-bit). Việc ép kiểu sang \texttt{int} (hoặc xử lý số học ở tầng dịch vụ) giúp chuẩn hóa dữ liệu số trả về JSON cho giao diện Frontend mà không gặp lỗi tuần tự hóa kiểu \texttt{BigInt}.
+\end{itemize}
 
 \subsubsection{Truy vấn Đồ thị Neo4j Cypher: Gợi ý Bạn bè (Friend-of-Friends)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Đoàn Việt Đức} \\

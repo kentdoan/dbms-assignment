@@ -57,7 +57,7 @@ Kiến trúc tổng thể của hệ thống bao gồm ba tầng chính như min
 
         % 3. TẦNG CƠ SỞ DỮ LIỆU (DATABASE TIER)
         \node[pgcomp, minimum width=6.8cm, minimum height=2.0cm, below left=1.25cm and 0.3cm of backend.south] (postgres) {
-            {\normalsize\textbf{\textsf{PostgreSQL 17}}}\\[0.15em]
+            {\normalsize\textbf{\textsf{PostgreSQL 18}}}\\[0.15em]
             \scriptsize
             \begin{tabular}{l}
                 $\bullet$ ORM: \textbf{Prisma} (\texttt{@prisma/client})\\
@@ -66,7 +66,7 @@ Kiến trúc tổng thể của hệ thống bao gồm ba tầng chính như min
         };
 
         \node[neo4jcomp, minimum width=6.8cm, minimum height=2.0cm, below right=1.25cm and 0.3cm of backend.south] (neo4j) {
-            {\normalsize\textbf{\textsf{Neo4j 5.26}}}\\[0.15em]
+            {\normalsize\textbf{\textsf{Neo4j 5.26 LTS}}}\\[0.15em]
             \scriptsize
             \begin{tabular}{l}
                 $\bullet$ Driver: \textbf{\texttt{neo4j-driver}} (Bolt Protocol)\\
@@ -115,4 +115,4 @@ Kiến trúc tổng thể của hệ thống bao gồm ba tầng chính như min
     \item \textbf{Admin Module:} Quản trị viên khóa/mở tài khoản, gỡ bài viết vi phạm và thực thi các câu truy vấn hàm tổng hợp phục vụ báo cáo thống kê (UC11, UC12).
 \end{itemize}
 
-\textbf{3. Tầng Cơ sở Dữ liệu (Database Tier - Polyglot Persistence):} Bao gồm \textbf{PostgreSQL 17} lưu trữ toàn bộ dữ liệu quan hệ có cấu trúc (thao tác qua \textbf{Prisma ORM}) và \textbf{Neo4j 5.26} lưu trữ các thực thể cùng mạng liên kết đồ thị xã hội (kết nối qua \textbf{\texttt{neo4j-driver}}), phục vụ tối ưu các truy vấn liên kết phức tạp như gợi ý kết bạn đa bậc.
+\textbf{3. Tầng Cơ sở Dữ liệu (Database Tier - Polyglot Persistence):} Bao gồm \textbf{PostgreSQL 18} lưu trữ toàn bộ dữ liệu quan hệ có cấu trúc (thao tác qua \textbf{Prisma ORM}) và \textbf{Neo4j 5.26 LTS} lưu trữ các thực thể cùng mạng liên kết đồ thị xã hội (kết nối qua \textbf{\texttt{neo4j-driver}}), phục vụ tối ưu các truy vấn liên kết phức tạp như gợi ý kết bạn đa bậc.

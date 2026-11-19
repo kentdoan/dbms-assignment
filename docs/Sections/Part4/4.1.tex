@@ -163,7 +163,7 @@ CREATE TABLE tagged_with (
 \end{tcolorbox}
 
 \begin{tcolorbox}[title=\textbf{Khóa ngoại của tagged\_with}, colback=gray!5, colframe=black!60]
-\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, breaklines=true, frame=none]
 ALTER TABLE tagged_with
     ADD CONSTRAINT fk_tagged_with_post
     FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE;
@@ -210,7 +210,7 @@ ngăn một người dùng thích cùng một bài đăng nhiều lần.
 \subsubsubsection{Bảng follows}
 
 \begin{tcolorbox}[title=\textbf{Định nghĩa bảng follows}, colback=gray!5, colframe=black!60]
-\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, breaklines=true, frame=none]
 CREATE TABLE follows (
     follower_id  INT  NOT NULL,
     followee_id  INT  NOT NULL,
@@ -221,7 +221,7 @@ CREATE TABLE follows (
 \end{tcolorbox}
 
 \begin{tcolorbox}[title=\textbf{Khóa ngoại của follows}, colback=gray!5, colframe=black!60]
-\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, frame=none]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, breaklines=true, frame=none]
 ALTER TABLE follows
     ADD CONSTRAINT fk_follows_follower
     FOREIGN KEY (follower_id) REFERENCES users(id) ON DELETE CASCADE;

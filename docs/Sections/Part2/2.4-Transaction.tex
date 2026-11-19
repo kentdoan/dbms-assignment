@@ -6,7 +6,7 @@
 \subsection{Chuyên đề 4: Quản lý Giao dịch (Transaction)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Vũ Minh Châu}
 
-Giao dịch (Transaction) là một đơn vị xử lý logic cốt lõi trong hệ quản trị cơ sở dữ liệu (DBMS), bao gồm tập hợp một hoặc nhiều thao tác truy cập dữ liệu (đọc -- \texttt{read\_item}, ghi/chèn/xóa -- \texttt{write\_item}). Một giao dịch bắt đầu bằng ranh giới khởi tạo (\texttt{begin\_transaction}) và kết thúc bằng thao tác xác nhận (\texttt{commit}) hoặc hủy bỏ (\texttt{rollback/abort}). Để đảm bảo cơ sở dữ liệu hoạt động chính xác trong môi trường đa người dùng và có khả năng phục hồi khi gặp sự cố, hệ thống quản lý giao dịch phải đáp ứng các nguyên lý lý thuyết về tính chất ACID, cơ chế ghi nhật ký phục hồi (Logging) và kỹ thuật điểm kiểm tra (Checkpointing).
+Giao dịch (Transaction) là một đơn vị xử lý logic cốt lõi trong hệ quản trị cơ sở dữ liệu (DBMS), bao gồm tập hợp một hoặc nhiều thao tác truy cập dữ liệu (đọc -- \texttt{read\_item}, ghi/chèn/xóa -- \texttt{write\_item}). Một giao dịch bắt đầu bằng điểm khởi đầu (\texttt{begin\_transaction}) và kết thúc bằng thao tác xác nhận (\texttt{commit}) hoặc hủy bỏ (\texttt{rollback/abort}). Để đảm bảo cơ sở dữ liệu hoạt động chính xác trong môi trường đa người dùng và có khả năng phục hồi khi gặp sự cố, hệ thống quản lý giao dịch phải đáp ứng các nguyên lý lý thuyết về tính chất ACID, cơ chế ghi nhật ký phục hồi (Logging) và kỹ thuật điểm kiểm tra (Checkpointing).
 
 \subsubsection{Cơ chế Cốt lõi của Quản lý Giao dịch}
 
@@ -42,7 +42,7 @@ Neo4j là CSDL đồ thị bản địa (\textit{Native Graph Database}) tuân t
 
 \subsubsection{Thực nghiệm \& Đo lường Hiệu năng Giao dịch}
 
-Để đánh giá khách quan và kiểm chứng cơ chế giao dịch giữa hai hệ thống, nhóm tiến hành thực nghiệm trực tiếp trên môi trường Docker của dự án \textbf{instaBK} (PostgreSQL 17-alpine và Neo4j 5.26-community) thông qua các công cụ dòng lệnh chuyên dụng \texttt{psql} (kích hoạt \texttt{\textbackslash timing on}) và \texttt{cypher-shell} (sử dụng tiền tố \texttt{PROFILE}).
+Để đánh giá khách quan và kiểm chứng cơ chế giao dịch giữa hai hệ thống, nhóm tiến hành thực nghiệm trực tiếp trên môi trường Docker của dự án \textbf{instaBK} (PostgreSQL 18-alpine và Neo4j 5.26-community LTS) thông qua các công cụ dòng lệnh chuyên dụng \texttt{psql} (kích hoạt \texttt{\textbackslash timing on}) và \texttt{cypher-shell} (sử dụng tiền tố \texttt{PROFILE}).
 
 \noindent\textbf{1. Kịch bản 1: Đo độ trễ Commit đơn lẻ (Single Transaction Latency)}
 
@@ -163,7 +163,7 @@ Thực nghiệm bắt lỗi và hoàn tác khi cố tình chèn bản ghi vi ph�
 \centering
 \small
 \renewcommand{\arraystretch}{1.3}
-\begin{tabularx}{\textwidth}{|>{\bfseries}p{3.8cm}|>{\centering\arraybackslash}p{2.8cm}|>{\centering\arraybackslash}p{2.8cm}|X|}
+\begin{tabularx}{\textwidth}{|>{\bfseries}p{3.8cm}|>{\centering\arraybackslash}p{2.8cm}|>{\centering\arraybackslash}p{2.8cm}|>{\raggedright\arraybackslash}X|}
     \hline
     Kịch bản Thực nghiệm & PostgreSQL & Neo4j & Ý nghĩa Kỹ thuật \& Cơ chế \\
     \hline
@@ -188,7 +188,7 @@ Từ cơ sở lý thuyết và kết quả thực nghiệm đo đạc thực t�
 \centering
 \small
 \renewcommand{\arraystretch}{1.4}
-\begin{tabularx}{\textwidth}{|>{\bfseries}p{3.2cm}|X|X|}
+\begin{tabularx}{\textwidth}{|>{\bfseries}p{3.2cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
     \hline
     Tiêu chí so sánh & PostgreSQL (Relational DBMS) & Neo4j (Graph DBMS) \\
     \hline

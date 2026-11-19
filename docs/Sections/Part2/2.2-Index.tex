@@ -4,7 +4,7 @@
 % ============================================================
 
 \subsection{Chuyên đề 2: Chỉ mục (Index)}
-\noindent\textbf{Thành viên phụ trách:} \textit{Thành viên 2 - Trần Lê Minh}
+\noindent\textbf{Thành viên phụ trách:} \textit{Trần Lê Minh}
 
 \noindent\textbf{Khái niệm chung.}
 Chỉ mục (index) là một cấu trúc dữ liệu phụ (auxiliary file) được xây dựng trên một hoặc nhiều thuộc tính của bảng, giúp hệ quản trị tìm đến bản ghi cần thiết mà không phải quét toàn bộ file dữ liệu. Có thể hình dung index giống phần mục lục ở cuối sách: thay vì lật từng trang, ta tra từ khóa trong mục lục để biết số trang cần mở. Mỗi index thường là một tập các mục $\langle$giá trị khóa, con trỏ$\rangle$ được sắp xếp theo giá trị khóa, và được gọi là một \textit{access path} (đường truy cập) trên thuộc tính đó.
@@ -136,7 +136,7 @@ So với GIN, GiST thường nhỏ hơn và cập nhật nhanh hơn nhưng tìm 
   \item \textbf{BRIN (Block Range Index):} chỉ lưu giá trị nhỏ nhất và lớn nhất cho mỗi dải block liên tiếp nên kích thước rất nhỏ. Đây là một dạng \textit{sparse index}, hiệu quả khi thứ tự vật lý của dữ liệu tương quan với giá trị cột, ví dụ cột \texttt{posts.created\_at} khi bài viết chủ yếu được chèn thêm theo thời gian.
   \item \textbf{SP-GiST:} tương tự GiST nhưng dành cho các cấu trúc phân hoạch không chồng lấn như quadtree, k-d tree, radix tree.
   \item \textbf{Partial index:} chỉ đánh chỉ mục các dòng thỏa một điều kiện, ví dụ chỉ index các bài viết đang hiển thị: \texttt{CREATE INDEX ... ON posts (user\_id, created\_at DESC) WHERE status = 'active';}.
-  \item \textbf{Expression index:} index trên kết quả của một biểu thức, tương ứng với \textit{function-based index} của Oracle trong bài giảng, ví dụ \texttt{CREATE INDEX ... ON users (lower(username));} để tìm tên đăng nhập không phân biệt hoa thường.
+  \item \textbf{Expression index:} index trên kết quả của một biểu thức, tương ứng với \textit{function-based index} của Oracle trong bài giảng, ví dụ \texttt{CREATE INDEX ... ON users} \texttt{(lower(username));} để tìm tên đăng nhập không phân biệt hoa thường.
 \end{itemize}
 
 \subsubsubsection{Cách index được sử dụng và chi phí}
@@ -260,8 +260,8 @@ Hai hệ quản trị chạy trong Docker trên cùng một máy, dùng đúng p
 CPU & Intel Core i5-8400H, 4 nhân / 8 luồng, 2.5\,GHz \\
 RAM, lưu trữ & 16\,GB (15.7\,GB khả dụng), SSD \\
 Hệ điều hành & Windows 10, Docker Desktop 4.99 (WSL 2, cấp 8 CPU và 7.45\,GB RAM) \\
-PostgreSQL & 17.11 (\texttt{postgres:17-alpine}), \texttt{shared\_buffers = 256MB} \\
-Neo4j & 5.26.33 Community (\texttt{neo4j:5.26-community}), heap 1\,GB, page cache 1\,GB \\
+PostgreSQL & 18.7 (\texttt{postgres:18-alpine}), \texttt{shared\_buffers = 256MB} \\
+Neo4j & 5.26.33 Community LTS (\texttt{neo4j:5.26-community}), heap 1\,GB, page cache 1\,GB \\
 Chương trình đo & Python 3.12, driver \texttt{psycopg} 3.2 và \texttt{neo4j} 5 \\
 \bottomrule
 \end{tabular}

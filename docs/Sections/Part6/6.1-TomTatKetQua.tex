@@ -9,7 +9,7 @@
 \subsubsection{Về nghiên cứu và so sánh hai hệ quản trị}
 \begin{itemize}[label=\textbullet]
     \item Các chuyên đề được trình bày theo khung thống nhất gồm cơ chế cốt lõi, thực nghiệm, bảng so sánh và kết luận. Mỗi chuyên đề đều gắn với lược đồ dữ liệu thật của instaBK thay vì ví dụ chung chung.
-    \item Các thực nghiệm được chạy trên PostgreSQL 17 và Neo4j 5.26 trong Docker, với cùng một bộ dữ liệu giả lập được nạp vào cả hai hệ quản trị. Kết quả được đo bằng \texttt{EXPLAIN (ANALYZE, BUFFERS)} của PostgreSQL và \texttt{PROFILE} của Neo4j, kèm ảnh chụp output.
+    \item Các thực nghiệm được chạy trên PostgreSQL 18 và Neo4j 5.26 LTS trong Docker, với cùng một bộ dữ liệu giả lập được nạp vào cả hai hệ quản trị. Kết quả được đo bằng \texttt{EXPLAIN (ANALYZE, BUFFERS)} của PostgreSQL và \texttt{PROFILE} của Neo4j, kèm ảnh chụp output.
     \item Một số kết quả tiêu biểu: ở chuyên đề Index, chỉ mục giảm chi phí tìm người dùng theo tên từ 541 trang xuống 4 trang (PostgreSQL) và từ 200\,002 xuống 3 lần truy cập (Neo4j). Ở chuyên đề Transaction, việc gom nhiều thao tác ghi vào một giao dịch giảm đáng kể chi phí commit, và cả hai hệ quản trị đều tự hoàn tác khi vi phạm ràng buộc toàn vẹn.
     \item Kết luận chung của các chuyên đề thống nhất với nhau: PostgreSQL phù hợp làm cơ sở dữ liệu chính cho dữ liệu có cấu trúc, giao dịch CRUD, bảng tin và thống kê; Neo4j phù hợp cho các truy vấn trên mạng lưới quan hệ như gợi ý kết bạn. Kiến trúc kết hợp hai hệ quản trị (\textit{polyglot persistence}) vì vậy phù hợp với ngữ cảnh của instaBK.
 \end{itemize}
@@ -19,7 +19,7 @@
     \item Đặc tả yêu cầu gồm các bên liên quan, user story, yêu cầu chức năng và phi chức năng, use case và ma trận ánh xạ use case sang cơ sở dữ liệu.
     \item Thiết kế cơ sở dữ liệu quan hệ gồm ERD và database schema 8 bảng (\texttt{users}, \texttt{accounts}, \texttt{posts}, \texttt{comments}, \texttt{hashtags}, \texttt{tagged\_with}, \texttt{likes}, \texttt{follows}) được chuyển đổi từ ERD theo đúng quy tắc, cùng lược đồ đồ thị cho Neo4j.
     \item Bộ câu lệnh DDL cho PostgreSQL (\texttt{DROP}, \texttt{CREATE}, \texttt{ALTER TABLE}) và script khởi tạo ràng buộc, dữ liệu cho Neo4j; cả hai được nạp tự động khi khởi động bằng Docker Compose.
-    \item Backend NestJS kết nối PostgreSQL qua Prisma và Neo4j qua driver chính thức. Các nhóm API xác thực, theo dõi và gợi ý kết bạn, bài viết và bình luận đã được hiện thực; thao tác ghi cần cập nhật cả hai cơ sở dữ liệu được xử lý tuần tự và có bước hoàn tác khi phía Neo4j thất bại.
+    \item Backend NestJS kết nối PostgreSQL 18 qua Prisma và Neo4j 5.26 LTS qua driver chính thức. Toàn bộ các nhóm API xác thực, hồ sơ người dùng, theo dõi và gợi ý kết bạn, bài viết và bình luận, tương tác, bảng tin và quản trị hệ thống đã được hiện thực; thao tác ghi cần cập nhật cả hai cơ sở dữ liệu được xử lý tuần tự và có bước hoàn tác khi phía Neo4j thất bại.
     \item Các loại truy vấn theo yêu cầu đề bài được viết bằng SQL thuần và gắn với từng API cụ thể của instaBK, cùng truy vấn Cypher gợi ý kết bạn qua 2 bước.
 \end{itemize}
 
