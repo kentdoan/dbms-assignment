@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: instabk_backend
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - PORT=3000
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-instabk}?schema=public
@@ -24,16 +24,16 @@ services:
     restart: always
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     container_name: instabk_postgres
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-instabk}
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
       - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-instabk}"]
@@ -46,8 +46,8 @@ services:
     image: neo4j:5.26-community
     container_name: instabk_neo4j
     ports:
-      - "7474:7474" # Neo4j Browser (HTTP)
-      - "7687:7687" # Bolt protocol
+      - "127.0.0.1:7474:7474" # Neo4j Browser (HTTP)
+      - "127.0.0.1:7687:7687" # Bolt protocol
     environment:
       NEO4J_AUTH: ${NEO4J_USER:-neo4j}/${NEO4J_PASSWORD:-password123}
       NEO4J_PLUGINS: '["apoc"]'
@@ -72,15 +72,19 @@ services:
     entrypoint: ["cypher-shell", "-a", "bolt://neo4j:7687", "-u", "neo4j", "-p", "password123", "-f", "/neo4j-init.cypher"]
     restart: "no"
 
-  # frontend:
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #   container_name: instabk_frontend
-  #   ports:
-  #     - "5173:5173"
-  #   depends_on:
-  #     - app
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: instabk_frontend
+    env_file:
+      - path: ./frontend/.env
+        required: false
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - app
+    restart: always
 
 volumes:
   postgres_data:
