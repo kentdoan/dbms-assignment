@@ -1,11 +1,113 @@
 % ============================================================
-% 4.3. DEMO ỨNG DỤNG WEB THỰC TẾ
+% 4.3. GIAO DIỆN ỨNG DỤNG WEB THỰC TẾ
 % ============================================================
 
-\subsection{Demo Ứng dụng Web Thực tế}
+\subsection{Giao diện ứng dụng Web thực tế}
 
-\subsubsection{Giao diện Người dùng (GUI Screenshots)}
-% [Nhóm sinh viên chèn ảnh chụp màn hình giao diện ứng dụng web thực tế]
+Mục này trình bày giao diện của ứng dụng instaBK sau khi hiện thực. Frontend được xây dựng bằng React, giao tiếp với backend NestJS thông qua các REST API đã đặc tả, dữ liệu được lưu trữ đồng thời trên PostgreSQL 18 và Neo4j 5.26. Các ảnh chụp màn hình được thực hiện trên bộ dữ liệu mẫu (seed data) của hệ thống, với tài khoản người dùng thường \texttt{leminh} và tài khoản quản trị \texttt{admin}.
 
-\subsubsection{Luồng Thao tác Người dùng Thực tế (User Workflow)}
-% [Nhóm sinh viên mô tả kịch bản và luồng thao tác người dùng demo]
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.34\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{Images/UI/01-login.png}
+    \caption{Đăng nhập}
+    \label{fig:ui-login}
+\end{subfigure}
+\hspace{0.05\textwidth}
+\begin{subfigure}[b]{0.34\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{Images/UI/02-register.png}
+    \caption{Đăng ký}
+    \label{fig:ui-register}
+\end{subfigure}
+\caption{Giao diện đăng nhập và đăng ký tài khoản}
+\label{fig:ui-auth}
+\end{figure}
+
+Hình \ref{fig:ui-auth} là giao diện xác thực người dùng. Người dùng đăng nhập bằng email và mật khẩu (\texttt{POST /api/auth/login}); hệ thống kiểm tra tài khoản trong bảng \texttt{accounts} và trả về access token. Khi đăng ký (\texttt{POST /api/auth/register}), tài khoản mới được ghi vào hai bảng \texttt{users} và \texttt{accounts} của PostgreSQL, đồng thời tạo một nút \texttt{User} tương ứng trong Neo4j.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{Images/UI/03-feed.png}
+\caption{Trang chủ (Home Feed) của người dùng}
+\label{fig:ui-feed}
+\end{figure}
+
+Trang chủ (Hình \ref{fig:ui-feed}) hiển thị bảng tin gồm các bài viết của những người mà người dùng đang theo dõi, sắp xếp theo thời gian đăng (\texttt{GET /api/feed}). Truy vấn này kết hợp các bảng \texttt{posts}, \texttt{follows} và \texttt{users} bằng phép JOIN với điều kiện phức hợp. Cột bên phải hiển thị danh sách gợi ý kết bạn lấy từ Neo4j (\texttt{GET /api/feed/suggestions}) và các hashtag thịnh hành được thống kê bằng \texttt{COUNT} và \texttt{GROUP BY} trên PostgreSQL (\texttt{GET /api/hashtags/trending}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{Images/UI/04-explore.png}
+\caption{Trang Khám phá với gợi ý bạn bè Friend-of-Friends}
+\label{fig:ui-explore}
+\end{figure}
+
+Trang Khám phá (Hình \ref{fig:ui-explore}) gồm hai phần. Phần trên gợi ý những người dùng có bạn chung nhưng chưa được theo dõi (\texttt{GET /api/users/suggestions}), được tính bằng phép duyệt đồ thị hai bước theo quan hệ \texttt{FOLLOWS} trên Neo4j:
+\begin{center}
+\texttt{(u)-[:FOLLOWS]->(friend)-[:FOLLOWS]->(fof)}
+\end{center}
+Phần dưới là lưới bài viết thịnh hành (\texttt{GET /api/feed/explore}), được xếp hạng theo số lượt thích thông qua truy vấn con (subquery) trên bảng \texttt{likes}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{Images/UI/05-search.png}
+\caption{Tìm kiếm bài viết theo từ khóa và hashtag}
+\label{fig:ui-search}
+\end{figure}
+
+Hình \ref{fig:ui-search} là chức năng tìm kiếm bài viết. Người dùng có thể nhập từ khóa hoặc chọn một hashtag phổ biến; hệ thống tìm trong nội dung caption của các bài viết công khai (\texttt{GET /api/posts}). Ví dụ trong hình là kết quả tìm kiếm với từ khóa \texttt{dbms}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{Images/UI/06-profile.png}
+\caption{Trang cá nhân của người dùng}
+\label{fig:ui-profile}
+\end{figure}
+
+Trang cá nhân (Hình \ref{fig:ui-profile}) hiển thị ảnh đại diện, họ tên, tiểu sử, số bài viết, số người theo dõi, số người đang theo dõi và lưới bài viết của người dùng (\texttt{GET /api/users/:id}). Nút \textbf{Theo dõi}/\textbf{Đang theo dõi} cho phép theo dõi hoặc hủy theo dõi (\texttt{POST} và \texttt{DELETE /api/users/:id/follow}); thao tác này cập nhật bảng \texttt{follows} trên PostgreSQL và quan hệ \texttt{FOLLOWS} trên Neo4j.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{Images/UI/07-followers.png}
+\caption{Danh sách người theo dõi}
+\label{fig:ui-followers}
+\end{figure}
+
+Khi nhấn vào số người theo dõi hoặc số người đang theo dõi, hệ thống hiển thị danh sách tương ứng (Hình \ref{fig:ui-followers}), được lấy qua \texttt{GET /api/users/:id/followers} và \texttt{GET /api/users/:id/following}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{Images/UI/08-post-detail.png}
+\caption{Chi tiết bài viết với lượt thích và bình luận}
+\label{fig:ui-post-detail}
+\end{figure}
+
+Hình \ref{fig:ui-post-detail} là cửa sổ chi tiết bài viết, gồm hình ảnh, caption, các hashtag, danh sách bình luận, số lượt thích và ô nhập bình luận mới. Các chức năng liên quan gồm xem chi tiết (\texttt{GET /api/posts/:id}), lấy bình luận (\texttt{GET /api/posts/:id/comments}), thêm bình luận (\texttt{POST /api/posts/:id/comments}) và thích hoặc bỏ thích bài viết (\texttt{POST} và \texttt{DELETE /api/posts/:id/like}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{Images/UI/09-create-post.png}
+\caption{Tạo bài viết mới}
+\label{fig:ui-create-post}
+\end{figure}
+
+Hình \ref{fig:ui-create-post} là giao diện tạo bài viết. Ảnh được tải trực tiếp từ trình duyệt lên dịch vụ lưu trữ Cloudinary, sau đó URL của ảnh được tự động điền vào biểu mẫu. Khi người dùng chia sẻ bài viết (\texttt{POST /api/posts}), backend ghi dữ liệu vào bảng \texttt{posts}, tạo mới các hashtag chưa tồn tại trong bảng \texttt{hashtags} và ghi liên kết vào bảng \texttt{tagged\_with}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{Images/UI/10-admin-dashboard.png}
+\caption{Bảng điều khiển quản trị và quản lý tài khoản}
+\label{fig:ui-admin-users}
+\end{figure}
+
+Tài khoản có vai trò \texttt{admin} được truy cập trang quản trị (Hình \ref{fig:ui-admin-users}). Phần đầu trang là các chỉ số thống kê tổng quan về tài khoản, bài viết, bình luận và lượt thích (\texttt{GET} \nolinkurl{/api/admin/analytics/overview}), được tính bằng các hàm tổng hợp như \texttt{COUNT} trên PostgreSQL. Bên dưới là bảng quản lý tài khoản (\texttt{GET /api/admin/users}); quản trị viên có thể khóa hoặc mở khóa một tài khoản (\texttt{PATCH} \nolinkurl{/api/admin/users/:id/status}), thao tác này cập nhật cột \texttt{status} trong bảng \texttt{accounts}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{Images/UI/11-admin-posts.png}
+\caption{Quản lý bài viết trên trang quản trị}
+\label{fig:ui-admin-posts}
+\end{figure}
+
+Thẻ quản lý bài viết (Hình \ref{fig:ui-admin-posts}) liệt kê toàn bộ bài viết trong hệ thống kèm tác giả, số lượt thích, số bình luận và trạng thái (\texttt{GET /api/admin/posts}). Quản trị viên có thể tìm kiếm theo caption, tác giả hoặc hashtag, xem chi tiết hoặc xóa bài viết vi phạm (\texttt{DELETE /api/posts/:id}); khi xóa, các bình luận, lượt thích và liên kết hashtag của bài viết cũng được xóa theo ràng buộc \texttt{ON DELETE CASCADE}.
