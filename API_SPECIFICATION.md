@@ -580,7 +580,9 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
          COUNT(DISTINCT c.id) AS comments_count
   FROM posts p
   JOIN users u ON p.user_id = u.id
-  JOIN follows f ON f.followee_id = p.user_id
+  LEFT JOIN follows f
+    ON f.followee_id = p.user_id
+   AND f.follower_id = $myUserId
   LEFT JOIN likes l ON l.post_id = p.id
   LEFT JOIN comments c ON c.post_id = p.id
   WHERE (f.follower_id = $myUserId OR p.user_id = $myUserId)

@@ -8,6 +8,10 @@ export const SESSION_EXPIRED_EVENT = 'instabk:session-expired';
 export const API_BASE_URL =
   (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:3000/api').trim();
 
+export function isUnauthorizedError(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 401;
+}
+
 interface RetryableRequestConfig extends InternalAxiosRequestConfig {
   _retry?: boolean;
 }
@@ -98,9 +102,11 @@ apiClient.interceptors.response.use(
         return apiClient(originalRequest);
       } catch (refreshError) {
         flushQueue(refreshError, null);
-        localStorage.removeItem(ACCESS_TOKEN_KEY);
-        localStorage.removeItem(REFRESH_TOKEN_KEY);
-        window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+        if (isUnauthorizedError(refreshError)) {
+          localStorage.removeItem(ACCESS_TOKEN_KEY);
+          localStorage.removeItem(REFRESH_TOKEN_KEY);
+          window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

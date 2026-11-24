@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -22,17 +22,53 @@ function FullScreenSpinner() {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, authUnavailable } = useAuth();
   if (isLoading) return <FullScreenSpinner />;
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isAuthenticated) {
+    if (authUnavailable) return <AuthUnavailable />;
+    return <Navigate to="/login" replace />;
+  }
   return <>{children}</>;
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, authUnavailable } = useAuth();
   if (isLoading) return <FullScreenSpinner />;
   if (isAuthenticated) return <Navigate to="/" replace />;
+  if (authUnavailable) return <AuthUnavailable />;
   return <>{children}</>;
+}
+
+function AuthUnavailable() {
+  const { refreshMe } = useAuth();
+  const [retrying, setRetrying] = useState(false);
+
+  const handleRetry = async () => {
+    setRetrying(true);
+    try {
+      await refreshMe();
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAFAFA] flex flex-col items-center justify-center gap-4 px-6 text-center">
+      <span className="font-brand text-4xl text-[#262626]">instaBK</span>
+      <p className="max-w-md text-sm text-[#525252]">
+        Máy chủ chưa thể xác thực phiên. Token đăng nhập vẫn được giữ lại. Hãy thử lại
+        sau ít phút.
+      </p>
+      <button
+        type="button"
+        onClick={handleRetry}
+        disabled={retrying}
+        className="rounded-lg bg-[#0095F6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1877F2] disabled:opacity-60"
+      >
+        {retrying ? 'Đang thử lại...' : 'Thử kết nối lại'}
+      </button>
+    </div>
+  );
 }
 
 export function App() {

@@ -191,7 +191,7 @@ OFFSET :skip;
 \noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Trung Nguyên} \\
 \noindent\textbf{API tương ứng:} \texttt{GET /api/feed} (Dòng thời gian cá nhân - Home Feed)
 
-Truy vấn lấy các bài viết đang hoạt động từ những tài khoản mà người dùng hiện tại theo dõi. Bảng \texttt{follows} được nối với \texttt{posts} để lấy bài viết và với \texttt{users} để lấy thông tin tác giả. Theo thứ tự tham số bind của Prisma, \texttt{\$1} là ID người dùng dùng để kiểm tra lượt thích, \texttt{\$2} là ID người dùng dùng để lọc danh sách theo dõi, \texttt{\$3} là kích thước trang và \texttt{\$4} là độ lệch phân trang.
+Truy vấn lấy các bài viết đang hoạt động từ những tài khoản mà người dùng hiện tại theo dõi và bài viết của chính họ. Bảng \texttt{follows} được nối ngoài với \texttt{posts} để vẫn giữ lại bài viết của người dùng hiện tại khi không có quan hệ theo dõi tương ứng; bảng \texttt{users} cung cấp thông tin tác giả. Theo thứ tự tham số bind của Prisma, \texttt{\$1} là ID người dùng dùng để kiểm tra lượt thích và lọc danh sách theo dõi, \texttt{\$2} là kích thước trang và \texttt{\$3} là độ lệch phân trang.
 
 \begin{verbatim}
 SELECT p.id, p.caption, p.image_url, p.created_at,
@@ -209,10 +209,12 @@ SELECT p.id, p.caption, p.image_url, p.created_at,
            WHERE my_like.post_id = p.id
              AND my_like.user_id = $1
        ) AS is_liked
-FROM follows f
-JOIN posts p ON p.user_id = f.followee_id
+FROM posts p
+LEFT JOIN follows f
+  ON f.followee_id = p.user_id
+ AND f.follower_id = $1
 JOIN users u ON u.id = p.user_id
-WHERE f.follower_id = $1
+WHERE (f.follower_id = $1 OR p.user_id = $1)
   AND p.status = 'active'
 ORDER BY p.created_at DESC NULLS LAST, p.id DESC
 LIMIT $2
