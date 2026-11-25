@@ -594,8 +594,8 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
 #### 25. Bảng tin khám phá thịnh hành (`GET /api/feed/explore`)
 - **Quyền truy cập:** Công khai (`@Public()`)
 - **Query Params:** `pageIndex=1&pageSize=10`
-- **Thực thi DBMS:** Sắp xếp theo số lượng likes và thời gian đăng mới nhất.
-- **Response Success (200 OK):** Danh sách bài viết explore được nhiều người tương tác nhất.
+- **Thực thi DBMS (PostgreSQL Subquery & Aggregation):** Lọc các bài viết có tổng tương tác (lượt thích + bình luận) lớn hơn hoặc bằng mức tương tác trung bình của toàn hệ thống thông qua truy vấn con lồng nhau (`Subquery`), sau đó sắp xếp theo tổng tương tác giảm dần và thời gian đăng mới nhất.
+- **Response Success (200 OK):** Danh sách bài viết explore thịnh hành có tương tác trên mức trung bình.
 
 #### 26. Top Hashtag thịnh hành (`GET /api/hashtags/trending`)
 - **Quyền truy cập:** Công khai (`@Public()`)
@@ -725,6 +725,6 @@ HTTP Status: `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Fo
 | **d** | **Query with a single condition** | `POST /api/auth/login`<br>`GET /api/users/:id` | `WHERE email = $email`<br>`WHERE id = $id` |
 | **e** | **Query with a composite condition** | `GET /api/feed`<br>`GET /api/admin/users?keyword=...` | `WHERE (f.follower_id = $uid OR p.user_id = $uid) AND p.status = 'active'` |
 | **f** | **Query with a join** | `GET /api/feed`<br>`GET /api/posts/:id/comments`<br>`GET /api/admin/users` | `JOIN posts p JOIN follows f JOIN users u`<br>`JOIN comments c JOIN users u` |
-| **g** | **Query with a subquery** | `GET /api/feed/explore` | `SELECT ... WHERE p.id IN (SELECT post_id FROM likes GROUP BY post_id ORDER BY COUNT(*) DESC)` |
+| **g** | **Query with a subquery** | `GET /api/feed/explore` | `SELECT ... WHERE p.status = 'active' AND (likes + comments) >= (SELECT AVG(sub_likes + sub_comments) FROM posts ...)` |
 | **h** | **Query with aggregate functions** | `GET /api/hashtags/trending`<br>`GET /api/admin/analytics/overview` | `COUNT(*)`, `GROUP BY`, `ORDER BY posts_count DESC`, `SUM`, `COUNT(DISTINCT ...)` |
 | **+** | **Graph Traversal (NoSQL Neo4j)** | `GET /api/users/suggestions` | Cypher: `MATCH (u:User)-[:FOLLOWS]->(friend)-[:FOLLOWS]->(fof) WHERE NOT (u)-[:FOLLOWS]->(fof)` |
