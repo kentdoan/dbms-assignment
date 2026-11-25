@@ -96,9 +96,17 @@ export class AdminService {
   /**
    * [Đoàn Việt Đức] Khóa hoặc kích hoạt lại tài khoản người dùng
    */
-  async updateUserStatus(accountId: number, dto: UpdateAdminDto) {
+  async updateUserStatus(
+    accountId: number,
+    dto: UpdateAdminDto,
+    currentAccountId?: number,
+  ) {
     if (!dto.status) {
       throw new BadRequestException('Trạng thái không được để trống');
+    }
+
+    if (currentAccountId && accountId === currentAccountId && dto.status === 'banned') {
+      throw new BadRequestException('Không thể tự khóa tài khoản đang đăng nhập');
     }
 
     const account = await this.prisma.accounts.findUnique({

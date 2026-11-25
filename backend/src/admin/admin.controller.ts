@@ -13,6 +13,7 @@ import { UpdateAdminDto } from './dto/update-admin.dto.js';
 import { PaginationDto } from '../common/dto/pagination.dto.js';
 import { Roles } from '../common/decorators/roles.decorator.js';
 import { ResponseMessage } from '../common/decorators/response-message.decorator.js';
+import { CurrentUser } from '../common/decorators/current-user.decorator.js';
 
 @ApiTags('Admin Module [Đoàn Việt Đức]')
 @ApiBearerAuth()
@@ -40,8 +41,9 @@ export class AdminController {
   async updateUserStatus(
     @Param('id', ParseIntPipe) accountId: number,
     @Body() dto: UpdateAdminDto,
+    @CurrentUser('accountId') currentAccountId: number,
   ) {
-    return this.adminService.updateUserStatus(accountId, dto);
+    return this.adminService.updateUserStatus(accountId, dto, currentAccountId);
   }
 
   @Get('posts')

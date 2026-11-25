@@ -132,8 +132,42 @@ export class PostService {
 
     // Xây dựng điều kiện WHERE
     const where: any = { status: 'active' as const };
-    if (query.keyword) {
-      where.caption = { contains: query.keyword, mode: 'insensitive' };
+    const conditions: any[] = [];
+
+    if (query.keyword?.trim()) {
+      const cleanKeyword = query.keyword.trim();
+      const tagKeyword = cleanKeyword.replace(/^#/, '').trim();
+      conditions.push({
+        OR: [
+          { caption: { contains: cleanKeyword, mode: 'insensitive' } },
+          {
+            tagged_with: {
+              some: {
+                hashtag: {
+                  tag_name: { contains: tagKeyword || cleanKeyword, mode: 'insensitive' },
+                },
+              },
+            },
+          },
+        ],
+      });
+    }
+
+    if (query.hashtag?.trim()) {
+      const tag = query.hashtag.replace(/^#/, '').trim();
+      conditions.push({
+        tagged_with: {
+          some: {
+            hashtag: {
+              tag_name: { equals: tag, mode: 'insensitive' },
+            },
+          },
+        },
+      });
+    }
+
+    if (conditions.length > 0) {
+      where.AND = conditions;
     }
 
     // Đếm tổng số bài viết thỏa điều kiện

@@ -21,4 +21,9 @@ export class PaginationDto {
   @IsString()
   @IsOptional()
   keyword?: string;
+
+  @ApiPropertyOptional({ example: 'kiemthu', description: 'Thẻ chủ đề cần lọc' })
+  @IsString()
+  @IsOptional()
+  hashtag?: string;
 }

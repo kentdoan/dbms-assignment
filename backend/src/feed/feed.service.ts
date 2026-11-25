@@ -127,7 +127,7 @@ export class FeedService {
    */
   async getExploreFeed(query: PaginationDto, currentUserId?: number) {
     const { pageIndex, pageSize, skip } = getPagination(query);
-    const [rows, total] = await Promise.all([
+    const [rows, countRows] = await Promise.all([
       this.prisma.$queryRaw<FeedRow[]>`
         SELECT
           p.id,
@@ -153,6 +153,14 @@ export class FeedService {
             (SELECT COUNT(*)::int FROM comments c WHERE c.post_id = p.id) AS comments_count
         ) engagement
         WHERE p.status = 'active'
+          AND (engagement.likes_count + engagement.comments_count) >= (
+            SELECT COALESCE(AVG(
+              (SELECT COUNT(*)::int FROM likes l WHERE l.post_id = sub_p.id) +
+              (SELECT COUNT(*)::int FROM comments c WHERE c.post_id = sub_p.id)
+            ), 0)
+            FROM posts sub_p
+            WHERE sub_p.status = 'active'
+          )
         ORDER BY
           engagement.likes_count + engagement.comments_count DESC,
           p.created_at DESC NULLS LAST,
@@ -160,12 +168,29 @@ export class FeedService {
         LIMIT ${pageSize}
         OFFSET ${skip}
       `,
-      this.prisma.posts.count({ where: { status: 'active' } }),
+      this.prisma.$queryRaw<Array<{ total: number }>>`
+        SELECT COUNT(*)::int AS total
+        FROM posts p
+        CROSS JOIN LATERAL (
+          SELECT
+            (SELECT COUNT(*)::int FROM likes l WHERE l.post_id = p.id) AS likes_count,
+            (SELECT COUNT(*)::int FROM comments c WHERE c.post_id = p.id) AS comments_count
+        ) engagement
+        WHERE p.status = 'active'
+          AND (engagement.likes_count + engagement.comments_count) >= (
+            SELECT COALESCE(AVG(
+              (SELECT COUNT(*)::int FROM likes l WHERE l.post_id = sub_p.id) +
+              (SELECT COUNT(*)::int FROM comments c WHERE c.post_id = sub_p.id)
+            ), 0)
+            FROM posts sub_p
+            WHERE sub_p.status = 'active'
+          )
+      `,
     ]);
 
     return {
       items: rows.map(mapFeedRow),
-      total,
+      total: countRows[0]?.total ?? 0,
       pageIndex,
       pageSize,
     };

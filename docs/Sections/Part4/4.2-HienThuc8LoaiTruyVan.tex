@@ -227,7 +227,7 @@ Hai phép \texttt{JOIN} kết hợp dữ liệu quan hệ theo khóa người th
 \noindent\textbf{Thành viên phụ trách:} \textit{Nguyễn Trung Nguyên} \\
 \noindent\textbf{API tương ứng:} \texttt{GET /api/feed/explore} (Khám phá bài viết thịnh hành)
 
-API công khai này xếp hạng các bài viết đang hoạt động theo tổng lượt thích và bình luận. Các truy vấn con tương quan đếm tương tác của từng bài viết; \texttt{LATERAL} cho phép khối tính toán tương tác tham chiếu đến \texttt{p.id} ở truy vấn bên ngoài. Các tham số \texttt{\$1}, \texttt{\$2}, \texttt{\$3} lần lượt là ID người dùng hiện tại (hoặc \texttt{0} nếu chưa đăng nhập), kích thước trang và độ lệch phân trang.
+API công khai này lọc và xếp hạng các bài viết đang hoạt động có mức độ tương tác (tổng lượt thích và bình luận) đạt từ mức trung bình của toàn hệ thống trở lên theo đúng yêu cầu chức năng FR 3.1.3. Mệnh đề \texttt{WHERE} chứa truy vấn con lồng nhau (\textit{Subquery}) để tính toán giá trị \texttt{AVG} tương tác trên toàn bộ bài viết hợp lệ, sau đó so sánh trực tiếp với điểm tương tác của từng bài viết được tính qua \texttt{CROSS JOIN LATERAL}. Các tham số \texttt{\$1}, \texttt{\$2}, \texttt{\$3} lần lượt là ID người dùng hiện tại (hoặc \texttt{0} nếu chưa đăng nhập), kích thước trang và độ lệch phân trang.
 
 \begin{verbatim}
 SELECT p.id, p.caption, p.image_url, p.created_at,
@@ -252,6 +252,14 @@ CROSS JOIN LATERAL (
          WHERE c.post_id = p.id) AS comments_count
 ) engagement
 WHERE p.status = 'active'
+  AND (engagement.likes_count + engagement.comments_count) >= (
+      SELECT COALESCE(AVG(
+          (SELECT COUNT(*)::int FROM likes l WHERE l.post_id = sub_p.id) +
+          (SELECT COUNT(*)::int FROM comments c WHERE c.post_id = sub_p.id)
+      ), 0)
+      FROM posts sub_p
+      WHERE sub_p.status = 'active'
+  )
 ORDER BY engagement.likes_count + engagement.comments_count DESC,
          p.created_at DESC NULLS LAST, p.id DESC
 LIMIT $2
@@ -259,7 +267,7 @@ OFFSET $3;
 \end{verbatim}
 
 \noindent
-Điểm xếp hạng là tổng \texttt{likes\_count} và \texttt{comments\_count}; khi bằng điểm, bài viết mới hơn được ưu tiên, sau đó dùng \texttt{id} để thứ tự ổn định. Truy vấn chính được phân trang, còn tổng số bài viết hoạt động được lấy riêng bằng \texttt{COUNT} để phục vụ thông tin phân trang. Cách viết này tương ứng với truy vấn trong \texttt{getExploreFeed} của backend.
+Điểm xếp hạng là tổng \texttt{likes\_count} và \texttt{comments\_count}; truy vấn con trong \texttt{WHERE} lọc bỏ các bài viết có tương tác dưới mức trung bình hệ thống; khi bằng điểm, bài viết mới hơn được ưu tiên, sau đó dùng \texttt{id} để thứ tự ổn định. Truy vấn chính được phân trang, còn tổng số bài viết hoạt động thỏa điều kiện được lấy riêng bằng câu lệnh đếm \texttt{COUNT} tương ứng để phục vụ phân trang. Cách viết này đồng bộ hoàn toàn với hàm \texttt{getExploreFeed} trong \texttt{feed.service.ts} của backend.
 
 
 
