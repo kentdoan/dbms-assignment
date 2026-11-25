@@ -102,7 +102,7 @@ Công cụ đo lường được sử dụng là \texttt{EXPLAIN (ANALYZE, BUFFE
 
 \noindent\textbf{Loại f — Truy vấn kết nối bảng (\textit{JOIN}) cho Home Feed}
 
-Truy vấn sau lấy các bài viết của những tài khoản mà người dùng hiện tại đang theo dõi, đồng thời kết nối thông tin tác giả và tổng hợp lượt thích, bình luận. Tham số \texttt{\$1} là ID người dùng hiện tại, \texttt{\$2} là kích thước trang và \texttt{\$3} là độ lệch phân trang.
+Truy vấn sau lấy các bài viết của những tài khoản mà người dùng hiện tại đang theo dõi và bài viết của chính họ, đồng thời kết nối thông tin tác giả và tổng hợp lượt thích, bình luận. Tham số \texttt{\$1} là ID người dùng hiện tại, \texttt{\$2} là kích thước trang và \texttt{\$3} là độ lệch phân trang.
 
 \begin{verbatim}
 SELECT p.id, p.caption, p.image_url, p.created_at,
@@ -110,12 +110,14 @@ SELECT p.id, p.caption, p.image_url, p.created_at,
        COUNT(DISTINCT l.user_id)::int AS likes_count,
        COUNT(DISTINCT c.id)::int AS comments_count,
        COALESCE(BOOL_OR(l.user_id = $1), FALSE) AS is_liked
-FROM follows f
-JOIN posts p ON p.user_id = f.followee_id
+FROM posts p
+LEFT JOIN follows f
+  ON f.followee_id = p.user_id
+ AND f.follower_id = $1
 JOIN users u ON u.id = p.user_id
 LEFT JOIN likes l ON l.post_id = p.id
 LEFT JOIN comments c ON c.post_id = p.id
-WHERE f.follower_id = $1
+WHERE (f.follower_id = $1 OR p.user_id = $1)
   AND p.status = 'active'
 GROUP BY p.id, u.id
 ORDER BY p.created_at DESC NULLS LAST, p.id DESC
@@ -123,7 +125,7 @@ LIMIT $2 OFFSET $3;
 \end{verbatim}
 
 \noindent
-\texttt{COUNT(DISTINCT ...)} tránh đếm trùng khi một bài viết có đồng thời nhiều lượt thích và bình luận. Điều kiện người theo dõi được lọc trước khi sắp xếp và phân trang; các phép nối dùng khóa ngoại để lấy bài viết và thông tin tác giả.
+\texttt{COUNT(DISTINCT ...)} tránh đếm trùng khi một bài viết có đồng thời nhiều lượt thích và bình luận. Điều kiện người theo dõi hoặc tác giả là người dùng hiện tại được lọc trước khi sắp xếp và phân trang; các phép nối dùng khóa ngoại để lấy bài viết và thông tin tác giả.
 
 \vspace{0.2cm}
 \noindent\textbf{Loại g — Truy vấn có truy vấn con (\textit{Subquery}) cho Explore Feed}
@@ -157,16 +159,18 @@ Mệnh đề \texttt{LATERAL} cho phép các truy vấn con tham chiếu đến 
 \vspace{0.2cm}
 \noindent\textbf{b) Kịch bản thực nghiệm 1: Truy vấn bảng tin cá nhân (Home Feed — Nối 2 bước kèm sắp xếp)}
 
-Bài toán yêu cầu lấy 20 bài đăng mới nhất từ những người mà tài khoản \texttt{trungnguyen} đang theo dõi (tương ứng API \texttt{GET /api/feed} của instaBK).
+Bài toán yêu cầu lấy 20 bài đăng mới nhất của tài khoản \texttt{trungnguyen} và những người tài khoản này đang theo dõi (tương ứng API \texttt{GET /api/feed} của instaBK).
 
 \noindent\textbf{Truy vấn và kết quả trên PostgreSQL:}
 \begin{verbatim}
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT p.id, p.caption, p.created_at, u.username
-FROM follows f
-JOIN posts p ON p.user_id = f.followee_id
+FROM posts p
+LEFT JOIN follows f
+  ON f.followee_id = p.user_id
+ AND f.follower_id = 3
 JOIN users u ON u.id = p.user_id
-WHERE f.follower_id = 3
+WHERE (f.follower_id = 3 OR p.user_id = 3)
 ORDER BY p.created_at DESC
 LIMIT 20;
 \end{verbatim}

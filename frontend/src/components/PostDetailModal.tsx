@@ -256,6 +256,7 @@ export function PostDetailModal({
                 alt={post.caption ?? 'Hình ảnh bài viết'}
                 caption={post.caption}
                 className="w-full h-full max-h-[45vh] md:max-h-[90vh]"
+                fit="contain"
               />
             ) : (
               <div className="p-8 text-center text-white/80 text-sm">

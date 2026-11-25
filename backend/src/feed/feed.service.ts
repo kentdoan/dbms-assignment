@@ -96,10 +96,16 @@ export class FeedService {
             SELECT 1 FROM likes my_like
             WHERE my_like.post_id = p.id AND my_like.user_id = ${userId}
           ) AS is_liked
-        FROM follows f
-        JOIN posts p ON p.user_id = f.followee_id
+        FROM posts p
         JOIN users u ON u.id = p.user_id
-        WHERE f.follower_id = ${userId}
+        WHERE (
+            p.user_id = ${userId}
+            OR EXISTS (
+              SELECT 1 FROM follows f
+              WHERE f.follower_id = ${userId}
+                AND f.followee_id = p.user_id
+            )
+          )
           AND p.status = 'active'
         ORDER BY p.created_at DESC NULLS LAST, p.id DESC
         LIMIT ${pageSize}
@@ -107,9 +113,15 @@ export class FeedService {
       `,
       this.prisma.$queryRaw<Array<{ total: number }>>`
         SELECT COUNT(*)::int AS total
-        FROM follows f
-        JOIN posts p ON p.user_id = f.followee_id
-        WHERE f.follower_id = ${userId}
+        FROM posts p
+        WHERE (
+            p.user_id = ${userId}
+            OR EXISTS (
+              SELECT 1 FROM follows f
+              WHERE f.follower_id = ${userId}
+                AND f.followee_id = p.user_id
+            )
+          )
           AND p.status = 'active'
       `,
     ]);

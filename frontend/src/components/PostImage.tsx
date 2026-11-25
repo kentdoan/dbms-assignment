@@ -7,6 +7,7 @@ interface PostImageProps {
   caption?: string | null;
   className?: string;
   compact?: boolean;
+  fit?: 'cover' | 'contain';
 }
 
 export function PostImage({
@@ -15,6 +16,7 @@ export function PostImage({
   caption,
   className = '',
   compact = false,
+  fit = 'cover',
 }: PostImageProps) {
   const [failed, setFailed] = useState(false);
 
@@ -43,7 +45,7 @@ export function PostImage({
         src={src}
         alt={alt}
         onError={() => setFailed(true)}
-        className="w-full h-full object-cover"
+        className={`w-full h-full ${fit === 'contain' ? 'object-contain' : 'object-cover'}`}
       />
     </div>
   );

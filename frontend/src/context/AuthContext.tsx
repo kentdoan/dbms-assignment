@@ -11,12 +11,14 @@ import {
   ACCESS_TOKEN_KEY,
   REFRESH_TOKEN_KEY,
   SESSION_EXPIRED_EVENT,
+  isUnauthorizedError,
 } from '../lib/api';
 import type { AuthMeResponse } from '../types/api';
 
 interface AuthContextValue {
   user: AuthMeResponse | null;
   isLoading: boolean;
+  authUnavailable: boolean;
   isAuthenticated: boolean;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<void>;
@@ -35,20 +37,28 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthMeResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [authUnavailable, setAuthUnavailable] = useState(false);
 
   const refreshMe = useCallback(async () => {
     const token = localStorage.getItem(ACCESS_TOKEN_KEY);
     if (!token) {
       setUser(null);
+      setAuthUnavailable(false);
       return;
     }
     try {
       const me = await authService.getMe();
       setUser(me);
-    } catch {
-      localStorage.removeItem(ACCESS_TOKEN_KEY);
-      localStorage.removeItem(REFRESH_TOKEN_KEY);
-      setUser(null);
+      setAuthUnavailable(false);
+    } catch (error) {
+      if (isUnauthorizedError(error)) {
+        localStorage.removeItem(ACCESS_TOKEN_KEY);
+        localStorage.removeItem(REFRESH_TOKEN_KEY);
+        setUser(null);
+        setAuthUnavailable(false);
+      } else {
+        setAuthUnavailable(true);
+      }
     }
   }, []);
 
@@ -58,12 +68,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         if (localStorage.getItem(ACCESS_TOKEN_KEY)) {
           const me = await authService.getMe();
-          if (active) setUser(me);
+          if (active) {
+            setUser(me);
+            setAuthUnavailable(false);
+          }
         }
-      } catch {
-        localStorage.removeItem(ACCESS_TOKEN_KEY);
-        localStorage.removeItem(REFRESH_TOKEN_KEY);
-        if (active) setUser(null);
+      } catch (error) {
+        if (isUnauthorizedError(error)) {
+          localStorage.removeItem(ACCESS_TOKEN_KEY);
+          localStorage.removeItem(REFRESH_TOKEN_KEY);
+          if (active) {
+            setUser(null);
+            setAuthUnavailable(false);
+          }
+        } else if (active) {
+          setAuthUnavailable(true);
+        }
       } finally {
         if (active) setIsLoading(false);
       }
@@ -71,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const handleSessionExpired = () => {
       setUser(null);
+      setAuthUnavailable(false);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
 
@@ -86,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(REFRESH_TOKEN_KEY, result.refreshToken);
     const me = await authService.getMe();
     setUser(me);
+    setAuthUnavailable(false);
   }, []);
 
   const register = useCallback(
@@ -100,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(REFRESH_TOKEN_KEY, result.refreshToken);
       const me = await authService.getMe();
       setUser(me);
+      setAuthUnavailable(false);
     },
     [],
   );
@@ -116,6 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(ACCESS_TOKEN_KEY);
       localStorage.removeItem(REFRESH_TOKEN_KEY);
       setUser(null);
+      setAuthUnavailable(false);
     }
   }, []);
 
@@ -124,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         isLoading,
+        authUnavailable,
         isAuthenticated: Boolean(user),
         isAdmin: user?.account.role === 'admin',
         login,

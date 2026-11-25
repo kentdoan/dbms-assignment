@@ -111,7 +111,7 @@ Kiến trúc tổng thể của hệ thống bao gồm ba tầng chính như min
     \item \textbf{User Module:} Quản lý thông tin hồ sơ cá nhân, quan hệ theo dõi/hủy theo dõi (đồng bộ hai chiều PostgreSQL và Neo4j), và thực thi thuật toán gợi ý kết bạn Friend-of-Friends bằng Cypher (UC02, UC07, UC09).
     \item \textbf{Post Module:} Quản lý đăng bài viết hình ảnh, chỉnh sửa, xóa bài viết kèm xóa liên hoàn (Cascade), bình luận và gắn hashtag (UC03, UC04, UC06, UC13).
     \item \textbf{Interaction Module:} Quản lý thao tác thả tim và hủy thích bài viết dưới sự kiểm soát đồng thời, đồng bộ tương tác sang đồ thị Neo4j (UC05).
-    \item \textbf{Feed Module:} Tổng hợp bảng tin cá nhân hóa (Home Feed) từ những người đang theo dõi, khám phá bài viết thịnh hành và xu hướng hashtag (UC08, UC10).
+    \item \textbf{Feed Module:} Tổng hợp bảng tin cá nhân hóa (Home Feed) từ bài viết của người dùng và những người họ đang theo dõi, khám phá bài viết thịnh hành và xu hướng hashtag (UC08, UC10).
     \item \textbf{Admin Module:} Quản trị viên khóa/mở tài khoản, gỡ bài viết vi phạm và thực thi các câu truy vấn hàm tổng hợp phục vụ báo cáo thống kê (UC11, UC12).
 \end{itemize}
 
