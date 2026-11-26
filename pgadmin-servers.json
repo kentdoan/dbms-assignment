@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "instaBK PostgreSQL 18",
+      "Group": "Servers",
+      "Host": "instabk_postgres",
+      "Port": 5432,
+      "MaintenanceDB": "instabk",
+      "Username": "postgres",
+      "SSLMode": "prefer"
+    }
+  }
+}

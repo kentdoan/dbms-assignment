@@ -1,7 +1,10 @@
 # Local agent instructions & reference assignment spec
 AGENTS.md
 GEMINI.md
-Assignment_HK261_L01.pdf
+*.pdf
+API_SPECIFICATION.md
+tasks.md
+scripts/
 
 # Environment variables & secrets (always keep .env.example)
 .env
