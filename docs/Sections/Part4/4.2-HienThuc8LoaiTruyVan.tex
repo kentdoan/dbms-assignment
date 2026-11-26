@@ -193,7 +193,8 @@ OFFSET :skip;
 
 Truy vấn lấy các bài viết đang hoạt động từ những tài khoản mà người dùng hiện tại theo dõi và bài viết của chính họ. Bảng \texttt{follows} được nối ngoài với \texttt{posts} để vẫn giữ lại bài viết của người dùng hiện tại khi không có quan hệ theo dõi tương ứng; bảng \texttt{users} cung cấp thông tin tác giả. Theo thứ tự tham số bind của Prisma, \texttt{\$1} là ID người dùng dùng để kiểm tra lượt thích và lọc danh sách theo dõi, \texttt{\$2} là kích thước trang và \texttt{\$3} là độ lệch phân trang.
 
-\begin{verbatim}
+\begin{tcolorbox}[title=\textbf{Truy vấn Nối nhiều bảng lấy Dòng thời gian cá nhân (Home Feed)}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, showstringspaces=false, frame=none, breaklines=true, morekeywords={SELECT,FROM,LEFT,JOIN,ON,AND,OR,WHERE,EXISTS,ORDER,BY,DESC,NULLS,LAST,LIMIT,OFFSET,AS}]
 SELECT p.id, p.caption, p.image_url, p.created_at,
        u.id AS author_id, u.username AS author_username,
        u.full_name AS author_full_name, u.avatar_url AS author_avatar_url,
@@ -219,7 +220,8 @@ WHERE (f.follower_id = $1 OR p.user_id = $1)
 ORDER BY p.created_at DESC NULLS LAST, p.id DESC
 LIMIT $2
 OFFSET $3;
-\end{verbatim}
+\end{lstlisting}
+\end{tcolorbox}
 
 \noindent
 Hai phép \texttt{JOIN} kết hợp dữ liệu quan hệ theo khóa người theo dõi và tác giả bài viết. Các truy vấn con tương quan đếm lượt thích, bình luận theo từng bài viết; \texttt{EXISTS} xác định người dùng hiện tại đã thích bài viết hay chưa. Kết quả được lọc theo trạng thái hoạt động, sắp xếp mới nhất trước và phân trang. Backend thực hiện thêm truy vấn \texttt{COUNT} với cùng điều kiện để trả về tổng số bài viết phù hợp.
@@ -231,7 +233,8 @@ Hai phép \texttt{JOIN} kết hợp dữ liệu quan hệ theo khóa người th
 
 API công khai này lọc và xếp hạng các bài viết đang hoạt động có mức độ tương tác (tổng lượt thích và bình luận) đạt từ mức trung bình của toàn hệ thống trở lên theo đúng yêu cầu chức năng FR 3.1.3. Mệnh đề \texttt{WHERE} chứa truy vấn con lồng nhau (\textit{Subquery}) để tính toán giá trị \texttt{AVG} tương tác trên toàn bộ bài viết hợp lệ, sau đó so sánh trực tiếp với điểm tương tác của từng bài viết được tính qua \texttt{CROSS JOIN LATERAL}. Các tham số \texttt{\$1}, \texttt{\$2}, \texttt{\$3} lần lượt là ID người dùng hiện tại (hoặc \texttt{0} nếu chưa đăng nhập), kích thước trang và độ lệch phân trang.
 
-\begin{verbatim}
+\begin{tcolorbox}[title=\textbf{Truy vấn Lồng nhau lọc Bài viết Thịnh hành (Explore Feed)}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\small, showstringspaces=false, frame=none, breaklines=true, morekeywords={SELECT,FROM,JOIN,CROSS,LATERAL,ON,WHERE,AND,EXISTS,COALESCE,AVG,ORDER,BY,DESC,NULLS,LAST,LIMIT,OFFSET,AS}]
 SELECT p.id, p.caption, p.image_url, p.created_at,
        u.id AS author_id, u.username AS author_username,
        u.full_name AS author_full_name, u.avatar_url AS author_avatar_url,
@@ -266,7 +269,8 @@ ORDER BY engagement.likes_count + engagement.comments_count DESC,
          p.created_at DESC NULLS LAST, p.id DESC
 LIMIT $2
 OFFSET $3;
-\end{verbatim}
+\end{lstlisting}
+\end{tcolorbox}
 
 \noindent
 Điểm xếp hạng là tổng \texttt{likes\_count} và \texttt{comments\_count}; truy vấn con trong \texttt{WHERE} lọc bỏ các bài viết có tương tác dưới mức trung bình hệ thống; khi bằng điểm, bài viết mới hơn được ưu tiên, sau đó dùng \texttt{id} để thứ tự ổn định. Truy vấn chính được phân trang, còn tổng số bài viết hoạt động thỏa điều kiện được lấy riêng bằng câu lệnh đếm \texttt{COUNT} tương ứng để phục vụ phân trang. Cách viết này đồng bộ hoàn toàn với hàm \texttt{getExploreFeed} trong \texttt{feed.service.ts} của backend.

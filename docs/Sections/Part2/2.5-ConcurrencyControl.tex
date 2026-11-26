@@ -1,9 +1,9 @@
 % ============================================================
-% 2.5. CHUYÊN ĐỀ 5: CONCURRENCY CONTROL
-% Thành viên phụ trách: Thành viên 5
+% 2.4. CHUYÊN ĐỀ 4: CONCURRENCY CONTROL
+% Thành viên phụ trách: Đoàn Việt Đức
 % ============================================================
 
-\subsection{Chuyên đề 5: Kiểm soát Đồng thời (Concurrency Control)}
+\subsection{Chuyên đề 4: Kiểm soát Đồng thời (Concurrency Control)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Đoàn Việt Đức}
 
 % câu dẫn , nói về tên của hai cơ chế của hai dbms
@@ -15,7 +15,7 @@ Khi nhiều giao dịch cùng đọc và ghi dữ liệu tại một thời đi�
 
 \subsubsubsection{Cơ chế kiểm soát đồng thời đa phiên bản (MVCC)}
 
-PostgreSQL áp dụng mô hình MVCC với nguyên lý: người đọc không chặn người ghi, người ghi không chặn người đọc. Thay vì ghi đè trực tiếp lên dữ liệu cũ, mỗi thao tác \texttt{UPDATE} tạo ra một phiên bản dòng mới, còn phiên bản cũ được đánh dấu hết hiệu lực thông qua hai trường hệ thống ẩn:
+PostgreSQL áp dụng mô hình MVCC với nguyên lý: người đọc không chặn người ghi, người ghi không chặn người đọc~\cite{pg18_mvcc_intro}. Thay vì ghi đè trực tiếp lên dữ liệu cũ, mỗi thao tác \texttt{UPDATE} tạo ra một phiên bản dòng mới, còn phiên bản cũ được đánh dấu hết hiệu lực thông qua hai trường hệ thống ẩn:
 \begin{itemize}
     \item \texttt{xmin}: ID giao dịch đã tạo ra phiên bản dòng hiện tại.
     \item \texttt{xmax}: ID giao dịch đã xóa hoặc cập nhật phiên bản này (\texttt{0} nếu còn hiệu lực).
@@ -127,9 +127,15 @@ Khi truy vấn thực thi, PostgreSQL cấp một \textbf{Snapshot} ghi nhận d
 \label{fig:pg_mvcc}
 \end{figure}
 
-\subsubsubsection{Các mức cô lập và Serializable Snapshot Isolation (SSI)}
+\subsubsubsection{Các mức cô lập, Dị thường đồng thời và SSI}
 
-PostgreSQL hiện thực \textbf{3 mức cô lập thực tế} (\texttt{READ UNCOMMITTED} hoạt động như \texttt{READ COMMITTED}), kiểm soát dữ liệu nhìn thấy qua thời điểm chụp Snapshot như tổng hợp trong Bảng~\ref{tab:pg_isolation}.
+PostgreSQL hiện thực \textbf{3 mức cô lập thực tế} (\texttt{READ UNCOMMITTED} hoạt động như \texttt{READ COMMITTED}), kiểm soát dữ liệu nhìn thấy qua thời điểm chụp Snapshot nhằm hạn chế bốn nhóm dị thường theo chuẩn SQL (Bảng~\ref{tab:pg_isolation})~\cite{pg18_transaction_iso}:
+\begin{itemize}
+    \item \textbf{Dirty Read:} Đọc dữ liệu chưa \texttt{COMMIT} của giao dịch khác (bị chặn ở mọi mức cô lập nhờ cơ chế MVCC).
+    \item \textbf{Non-repeatable Read:} Đọc lại cùng một dòng trong một giao dịch nhưng giá trị đã thay đổi do giao dịch khác vừa \texttt{COMMIT} (có thể xảy ra ở \texttt{READ COMMITTED} vì mỗi câu lệnh chụp một Snapshot mới; bị chặn từ \texttt{REPEATABLE READ}).
+    \item \textbf{Phantom Read:} Thực thi lại truy vấn lọc điều kiện và nhận tập dòng khác do giao dịch khác chèn hoặc xóa xen giữa (PostgreSQL chặn luôn ở \texttt{REPEATABLE READ}, chặt hơn chuẩn SQL).
+    \item \textbf{Serialization Anomaly (như Write-Skew):} Kết quả \texttt{COMMIT} của nhóm giao dịch đồng thời không tương đương bất kỳ thứ tự thực thi tuần tự nào.
+\end{itemize}
 
 \begin{table}[htbp]
 \centering
@@ -147,7 +153,7 @@ PostgreSQL hiện thực \textbf{3 mức cô lập thực tế} (\texttt{READ UN
 \end{tabular}
 \end{table}
 
-Ở mức \texttt{REPEATABLE READ}, xung đột ghi trên cùng một dòng bị hủy theo \textit{First-Committer-Wins} (\texttt{SQLSTATE 40001}), nhưng vẫn có thể xảy ra dị thường \textit{Write-Skew} khi hai giao dịch đọc dữ liệu của nhau rồi ghi trên hai dòng khác nhau. Để chặn triệt để mà vẫn không khóa đọc, mức \texttt{SERIALIZABLE} vận hành cơ chế \textbf{SSI} theo 3 bước:
+Ở mức \texttt{REPEATABLE READ}, xung đột ghi trên cùng một dòng bị hủy theo \textit{First-Committer-Wins} (\texttt{SQLSTATE 40001}), nhưng vẫn có thể xảy ra dị thường \textit{Write-Skew} khi hai giao dịch đọc dữ liệu của nhau rồi ghi trên hai dòng khác nhau. Để chặn triệt để mà vẫn không khóa đọc, mức \texttt{SERIALIZABLE} vận hành cơ chế \textbf{SSI} theo 3 bước~\cite{pg18_transaction_iso}:
 \begin{enumerate}
     \item \textbf{Ghi nhận đọc bằng \texttt{SIReadLock}:} Mọi đối tượng được đọc (dòng, trang chỉ mục hoặc toàn bảng) được gắn khóa \texttt{SIReadLock} không gây chặn. Nếu dùng \textit{Sequential Scan}, \texttt{SIReadLock} đặt trên toàn bảng nên dễ gây hủy nhầm.
     \item \textbf{Phát hiện \texttt{rw-conflict}:} Khi có thao tác ghi, hệ thống đối chiếu các \texttt{SIReadLock} hiện có để ghi nhận cặp phụ thuộc đọc--ghi giữa hai giao dịch.
@@ -191,15 +197,48 @@ PostgreSQL hiện thực \textbf{3 mức cô lập thực tế} (\texttt{READ UN
 \label{fig:pg_ssi_writeskew}
 \end{figure}
 
-\subsubsubsection{Cơ chế Khóa (Mức bảng, Mức dòng) và Xử lý Deadlock}
+\subsubsubsection{Cơ chế Khóa và Xử lý Deadlock}
 
-Vì MVCC chỉ giải quyết xung đột Đọc--Ghi, PostgreSQL vẫn dùng khóa mức bảng và mức dòng để xử lý xung đột \textbf{Ghi--Ghi} và bảo vệ cấu trúc bảng:
+Vì MVCC chỉ giải quyết xung đột Đọc--Ghi, PostgreSQL dùng hệ thống khóa phân tầng để xử lý xung đột \textbf{Ghi--Ghi} và bảo vệ cấu trúc dữ liệu. Khóa thông thường được giữ đến khi kết thúc giao dịch (hoặc giải phóng khi \texttt{ROLLBACK TO SAVEPOINT}) và có thể giám sát qua view \texttt{pg\_locks}~\cite{pg18_explicit_locking}:
+
 \begin{itemize}
-    \item \textbf{Khóa mức bảng (8 chế độ):} Tự động xin theo câu lệnh; ví dụ \texttt{SELECT} dùng \texttt{ACCESS SHARE}, lệnh \texttt{INSERT}/\texttt{UPDATE}/\texttt{DELETE} dùng \texttt{ROW EXCLUSIVE}. Chỉ \texttt{ACCESS EXCLUSIVE} (của \texttt{DROP}, \texttt{TRUNCATE}, \texttt{ALTER TABLE}) mới chặn \texttt{SELECT} thông thường.
-    \item \textbf{Khóa mức dòng (4 chế độ):} Chặn các thao tác ghi hoặc khóa xung đột trên cùng dòng nhưng không chặn \texttt{SELECT}. Mặc định \texttt{UPDATE} cột thường xin \texttt{FOR NO KEY UPDATE}, còn \texttt{DELETE} và \texttt{UPDATE} cột khóa duy nhất xin \texttt{FOR UPDATE}. Ma trận xung đột được thể hiện ở Bảng~\ref{tab:pg_row_locks}.
+    \item \textbf{Khóa mức bảng (8 chế độ):} Dù một số tên chứa từ ``\texttt{ROW}'' vì lý do lịch sử, tất cả đều tác động trên toàn bảng và chỉ khác nhau ở tập chế độ xung đột (Bảng~\ref{tab:pg_table_locks}). Riêng \texttt{SELECT} thường chỉ bị chặn bởi \texttt{ACCESS EXCLUSIVE}.
 \end{itemize}
 
-\begin{table}[htbp]
+\begin{table}[H]
+\centering
+\caption{Tóm tắt 8 chế độ Khóa mức bảng trong PostgreSQL 18 (tăng dần theo mức độ nghiêm ngặt).}
+\label{tab:pg_table_locks}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabularx}{\textwidth}{|>{\ttfamily\raggedright\arraybackslash}p{3.4cm}|>{\raggedright\arraybackslash}p{4.3cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{\normalfont Chế độ khóa} & \textbf{Lệnh tự động kích hoạt} & \textbf{Ý nghĩa \& Phạm vi chặn} \\ \hline
+ACCESS SHARE & \texttt{SELECT} (thường) & Đọc bảng; chỉ xung đột với \texttt{ACCESS EXCLUSIVE}. \\ \hline
+ROW SHARE & \texttt{SELECT ... FOR UPDATE / SHARE / ...} & Báo hiệu có khóa dòng; xung đột với \texttt{EXCLUSIVE}, \texttt{ACCESS EXCLUSIVE}. \\ \hline
+ROW EXCLUSIVE & \texttt{INSERT}, \texttt{UPDATE}, \texttt{DELETE}, \texttt{MERGE} & Ghi dữ liệu; xung đột từ \texttt{SHARE} trở lên. \\ \hline
+SHARE UPDATE EXCLUSIVE & \texttt{VACUUM} (thường), \texttt{ANALYZE}, \texttt{CREATE INDEX CONCURRENTLY} & Chặn đổi lược đồ và \texttt{VACUUM} đồng thời (tự xung đột); vẫn cho đọc/ghi. \\ \hline
+SHARE & \texttt{CREATE INDEX} (thường) & Chặn ghi đồng thời (\texttt{ROW EXCLUSIVE} trở lên); nhiều phiên cùng giữ được. \\ \hline
+SHARE ROW EXCLUSIVE & \texttt{CREATE TRIGGER}, một số \texttt{ALTER TABLE} & Chặn ghi đồng thời và tự loại trừ (chỉ 1 phiên giữ tại một thời điểm). \\ \hline
+EXCLUSIVE & \texttt{REFRESH MATERIALIZED VIEW CONCURRENTLY} & Chặn mọi ghi và khóa khác; chỉ cho \texttt{ACCESS SHARE} chạy song song. \\ \hline
+ACCESS EXCLUSIVE & \texttt{DROP}, \texttt{TRUNCATE}, \texttt{VACUUM FULL}, \texttt{CLUSTER}, \texttt{REINDEX}, \texttt{LOCK TABLE} & Độc quyền tuyệt đối; xung đột với cả 8 chế độ kể cả \texttt{SELECT}. \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Khóa mức dòng (4 chế độ):} Không chặn \texttt{SELECT} thường mà chỉ chặn thao tác ghi hoặc khóa dòng xung đột trên cùng bản ghi (ma trận xung đột ở Bảng~\ref{tab:pg_row_locks}). Dấu khóa được ghi trực tiếp lên tuple header nên không bị giới hạn số dòng khóa trong bộ nhớ, nhưng có thể phát sinh ghi đĩa:
+    \begin{itemize}
+        \item \texttt{FOR UPDATE}: Khóa độc quyền mạnh nhất; chặn mọi \texttt{UPDATE}, \texttt{DELETE} và cả 4 dạng \texttt{SELECT FOR ...}. Tự động lấy bởi \texttt{DELETE} và \texttt{UPDATE} sửa cột thuộc chỉ mục duy nhất có thể làm khóa ngoại.
+        \item \texttt{FOR NO KEY UPDATE}: Khóa độc quyền yếu hơn; chặn ghi và \texttt{FOR SHARE} nhưng \textbf{không chặn} \texttt{FOR KEY SHARE}. Tự động lấy bởi \texttt{UPDATE} không sửa cột khóa.
+        \item \texttt{FOR SHARE}: Khóa dùng chung; chặn mọi thao tác ghi và khóa cập nhật, cho phép nhiều giao dịch cùng giữ \texttt{FOR SHARE} hoặc \texttt{FOR KEY SHARE}.
+        \item \texttt{FOR KEY SHARE}: Khóa dùng chung yếu nhất; chỉ chặn \texttt{DELETE}, \texttt{UPDATE} đổi cột khóa và \texttt{FOR UPDATE}, thường tự động lấy khi kiểm tra ràng buộc khóa ngoại.
+    \end{itemize}
+    \item \textbf{Khóa mức trang (Page-Level Locks):} Khóa chia sẻ/độc quyền ngắn hạn bảo vệ trang 8\,KB trong \texttt{shared\_buffers} tại thời điểm đọc hoặc cập nhật dòng và giải phóng ngay sau thao tác; tầng ứng dụng không cần quản lý trực tiếp.
+    \item \textbf{Khóa tư vấn (Advisory Locks):} Khóa logic theo mã định danh do ứng dụng tự quy ước (PostgreSQL không tự ép buộc lên bảng/dòng), hỗ trợ phạm vi mức phiên (\textit{session-level}) hoặc mức giao dịch (\textit{transaction-level}), lưu trong bộ nhớ dùng chung nên nhanh và không gây phình bảng khi cần mô phỏng khóa bi quan ngoài MVCC.
+\end{itemize}
+
+\begin{table}[H]
 \centering
 \caption{Ma trận xung đột các chế độ Khóa mức dòng trong PostgreSQL 18 (X = Xung đột).}
 \label{tab:pg_row_locks}
@@ -217,7 +256,7 @@ Vì MVCC chỉ giải quyết xung đột Đọc--Ghi, PostgreSQL vẫn dùng kh
 \end{table}
 
 \begin{itemize}
-    \item \textbf{Xử lý Deadlock:} Khi hai giao dịch giữ khóa dòng hoặc khóa bảng và chờ chéo nhau (Hình~\ref{fig:pg_deadlock}), PostgreSQL đợi hết ngưỡng \texttt{deadlock\_timeout} (mặc định $1\text{ s}$) mới kích hoạt kiểm tra đồ thị chờ và hủy một giao dịch nạn nhân (\texttt{SQLSTATE 40P01}).
+    \item \textbf{Xử lý và Phòng tránh Deadlock:} Khi hai giao dịch giữ khóa bảng hoặc khóa dòng và chờ chéo nhau (Hình~\ref{fig:pg_deadlock}), PostgreSQL đợi hết ngưỡng \texttt{deadlock\_timeout} (mặc định $1\text{ s}$) mới kiểm tra đồ thị chờ và hủy một giao dịch nạn nhân (\texttt{SQLSTATE 40P01}). Để phòng tránh, ứng dụng cần xin khóa trên nhiều đối tượng theo một thứ tự nhất quán, lấy chế độ khóa chặt nhất ngay từ đầu, tránh giữ giao dịch mở lâu và cài đặt cơ chế thử lại (\textit{retry}) toàn bộ giao dịch khi gặp mã \texttt{40P01} hoặc \texttt{40001}~\cite{pg18_explicit_locking,pg18_retry_handling}.
 \end{itemize}
 
 \begin{figure}[htbp]
@@ -258,10 +297,310 @@ Vì MVCC chỉ giải quyết xung đột Đọc--Ghi, PostgreSQL vẫn dùng kh
 
 \subsubsection{Cơ chế cốt lõi trong Neo4j}
 
-\subsubsection{Thực nghiệm}
-% [Thành viên 5 biên soạn nội dung]
+\subsubsubsection{Cơ chế Khóa bi quan (Strict 2PL) và Nút dày đặc (Dense Nodes)}
 
-\subsubsection{Bảng so sánh}
+Thay vì lưu đa phiên bản như MVCC của PostgreSQL, \textbf{Neo4j 5.26 LTS} bảo vệ tính nhất quán khi ghi bằng cơ chế \textbf{Khóa bi quan hai pha nghiêm ngặt (Strict 2PL)}: mọi thao tác cập nhật đồ thị tự động lấy khóa trên thực thể liên quan, chặn giao dịch khác sửa đổi đồng thời và chỉ giải phóng khi giao dịch \texttt{COMMIT} hoặc \texttt{ROLLBACK}~\cite{neo4j_concurrent_access}. Các khóa đang giữ có thể giám sát bằng \texttt{SHOW TRANSACTIONS} kết hợp \texttt{CALL dbms.listActiveLocks(queryId)}, và giới hạn thời gian chờ tối đa qua \texttt{db.lock.acquisition.timeout} (mặc định \texttt{0} --- chờ vô hạn). Bảng~\ref{tab:neo4j_locks} tóm tắt loại khóa tương ứng từng thao tác ghi.
+
+\begin{table}[H]
+\centering
+\caption{Các loại khóa được Neo4j 5.26 LTS tự động lấy theo thao tác cập nhật đồ thị.}
+\label{tab:neo4j_locks}
+\renewcommand{\arraystretch}{1.18}
+\setlength{\tabcolsep}{4.5pt}
+\footnotesize
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{4.6cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Thao tác cập nhật đồ thị} & \textbf{Loại khóa tự động lấy} \\ \hline
+Tạo nút mới (\texttt{CREATE (n)}) & Không cần khóa nút. \\ \hline
+Sửa nhãn, sửa thuộc tính hoặc xóa nút & Khóa độc quyền \texttt{NODE} trên nút đó. \\ \hline
+Sửa thuộc tính mối quan hệ & Khóa độc quyền \texttt{RELATIONSHIP} trên cạnh đó. \\ \hline
+Tạo mối quan hệ (áp dụng cả 2 nút đầu mút) & Nút \textit{sparse}: khóa độc quyền \texttt{NODE}. \newline Nút \textit{dense}: khóa ngăn xóa nút (\texttt{NODE DELETE prevention lock}). \\ \hline
+Xóa mối quan hệ (áp dụng cả 2 nút đầu mút) & Khóa \texttt{RELATIONSHIP}; kèm khóa \texttt{NODE} (nếu \textit{sparse}) hoặc \texttt{NODE DELETE prevention lock} (nếu \textit{dense}). \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+    \item \textbf{Tối ưu khóa cho Nút dày đặc (Dense Nodes):} Trên định dạng \texttt{aligned} mặc định, một nút trở thành \textit{dense node} khi từng đạt ngưỡng \textbf{50 mối quan hệ} (\texttt{db.relationship\_\allowbreak grouping\_\allowbreak threshold}). Với nút \textit{sparse}, thêm/xóa cạnh phải lấy khóa độc quyền \texttt{NODE} để bảo vệ việc cập nhật bậc (\textit{degree}) của nút, dễ gây tranh chấp khóa. Ngược lại, nút \textit{dense} lưu bậc trong cấu trúc hỗ trợ đồng thời, chỉ lấy khóa chia sẻ ngăn xóa nút trong thân giao dịch và lấy khóa độc quyền chính xác theo thứ tự lúc \texttt{COMMIT} --- cho phép nhiều giao dịch thêm/xóa cạnh trên cùng nút \textit{dense} song song.
+\end{itemize}
+
+\subsubsubsection{Các mức cô lập và Dị thường đồng thời}
+
+Neo4j 5.26 LTS vận hành mặc định ở mức \textbf{\texttt{READ COMMITTED}} (đọc không chặn ghi và không có \textit{Dirty Read} vì thay đổi chưa commit nằm trong \textit{Transaction State} cục bộ) và hỗ trợ mô phỏng mức \textbf{\texttt{SERIALIZABLE}} bằng khóa ghi tường minh trên nút hoặc mối quan hệ dùng chung (Bảng~\ref{tab:neo4j_isolation})~\cite{neo4j_concurrent_access}.
+
+\begin{table}[H]
+\centering
+\caption{Mức cô lập và khả năng ngăn chặn dị thường trong Neo4j 5.26 LTS.}
+\label{tab:neo4j_isolation}
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{|p{2.7cm}|p{2.9cm}|>{\centering\arraybackslash}p{1.45cm}|>{\centering\arraybackslash}p{1.85cm}|>{\centering\arraybackslash}p{1.95cm}|>{\centering\arraybackslash}p{1.95cm}|}
+\hline
+\textbf{Mức cô lập} & \textbf{Cơ chế áp dụng} & \textbf{Dirty Read} & \textbf{Lost Update} & \textbf{Non-repeatable} & \textbf{Missing / Double} \\ \hline
+\texttt{READ COMMITTED} & Mặc định (đọc không khóa) & Chặn & Có thể xảy ra* & Có thể xảy ra & Có thể xảy ra \\ \hline
+\texttt{SERIALIZABLE} & Khóa ghi tường minh trên thực thể chung & Chặn & Chặn & Chặn & Chặn \\ \hline
+\end{tabular}
+\end{table}
+
+Ở mức \texttt{READ COMMITTED} mặc định, ba loại dị thường có thể phát sinh:
+\begin{itemize}
+    \item \textbf{Lost Updates (*):} Cypher tự động lấy khóa ghi trước khi đọc nếu vế phải \texttt{SET} phụ thuộc trực tiếp vào thuộc tính đang đọc (\texttt{SET n.prop = n.prop + 1}). Nếu tách bước đọc qua \texttt{WITH} hoặc có phụ thuộc vòng, hệ thống không tự khóa trước; ứng dụng cần lấy khóa ghi tường minh bằng mẹo ghi rồi xóa thuộc tính tạm (\texttt{SET n.\_dummy\_ = true REMOVE n.\_dummy\_}).
+    \item \textbf{Non-repeatable Reads:} Đọc cùng một thuộc tính hai lần trong cùng giao dịch có thể trả về giá trị khác nhau nếu một giao dịch khác kịp \texttt{COMMIT} xen giữa.
+    \item \textbf{Missing and Double Reads:} Khi quét chỉ mục (\texttt{NodeIndexScan}, range seek), cập nhật đồng thời làm đổi vị trí khóa trong chỉ mục có thể khiến thực thể bị bỏ sót hoặc xuất hiện hai lần.
+\end{itemize}
+
+\subsubsubsection{Xử lý và Phòng tránh Deadlock}
+
+Khi hai giao dịch khóa chéo nhau trên cùng tập nút hoặc mối quan hệ (Hình~\ref{fig:neo4j_deadlock}), trình quản lý khóa \textbf{Forseti} kiểm tra đồ thị chờ \textbf{ngay tại thời điểm yêu cầu khóa} --- không chờ timeout như PostgreSQL --- và lập tức hủy, hoàn tác một giao dịch nạn nhân để giải phóng khóa cho giao dịch còn lại. Hệ thống trả về mã lỗi tạm thời \texttt{Neo.TransientError.\allowbreak Transaction.\allowbreak DeadlockDetected} (kèm \texttt{GQLSTATUS 50N05} từ bản 5.25)~\cite{neo4j_concurrent_access}.
+
+Về phòng tránh, Neo4j tự động sắp xếp thứ tự khóa nội bộ khi thêm hoặc xóa mối quan hệ, nhưng \textbf{không} tự sắp xếp cho thao tác cập nhật thuộc tính và lưu ý lệnh \texttt{MERGE} có thể lấy khóa ngoài thứ tự để đảm bảo tính duy nhất. Do đó, ứng dụng nên cập nhật các nút theo thứ tự định danh cố định, ưu tiên \texttt{CREATE} khi phù hợp và triển khai cơ chế thử lại (\textit{retry}) có giới hạn số lần kèm khoảng nghỉ.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.9cm,
+    hdr/.style={font=\bfseries\scriptsize},
+    dstep/.style={rectangle, draw=teal!80!black, rounded corners=2pt, fill=teal!5, text width=3.5cm, align=center, font=\ttfamily\scriptsize, inner sep=3.5pt},
+    dwait/.style={rectangle, draw=red!75!black, rounded corners=2pt, fill=red!6, text width=3.5cm, align=center, font=\ttfamily\scriptsize, inner sep=3.5pt},
+    pnode/.style={circle, draw=teal!80!black, fill=teal!10, minimum size=0.8cm, font=\bfseries\scriptsize},
+    warrow/.style={->, thick, draw=red!75!black}
+]
+    % --- (1) Lich trinh khoa cheo ---
+    \node[hdr] (nd_title) {(1) Hai giao dịch khóa chéo nút};
+    \node[hdr, below=0.25cm of nd_title, xshift=-2.0cm] (nt1_h) {$T_A$ (\texttt{ForsetiClient 1})};
+    \node[hdr, right=2.1cm of nt1_h] (nt2_h) {$T_B$ (\texttt{ForsetiClient 2})};
+
+    \node[dstep, below=0.2cm of nt1_h] (ns11) {SET n1.prop = 1\\(ExclusiveLock NODE n1)};
+    \node[dstep, below=0.2cm of nt2_h] (ns21) {SET n2.prop = 1\\(ExclusiveLock NODE n2)};
+    \node[dwait, below=0.35cm of ns11] (ns12) {SET n2.prop = 1\\(Chờ NODE n2 từ $T_B$)};
+    \node[dwait, below=0.35cm of ns21] (ns22) {SET n1.prop = 1\\(Chờ NODE n1 từ $T_A$)};
+
+    \draw[->, thick, draw=black!65] (ns11) -- (ns12);
+    \draw[->, thick, draw=black!65] (ns21) -- (ns22);
+
+    % --- (2) Phat hien tuc thoi ---
+    \node[hdr, right=4.0cm of nd_title] (nw_title) {(2) Forseti phát hiện tức thời};
+    \node[pnode, below=1.0cm of nw_title, xshift=-1.3cm] (nn1) {$T_A$};
+    \node[pnode, right=2.0cm of nn1] (nn2) {$T_B$};
+
+    \draw[warrow] (nn1) to[bend left=28] node[above, font=\scriptsize] {Chờ \texttt{NODE(n2)}} (nn2);
+    \draw[warrow] (nn2) to[bend left=28] node[below, font=\scriptsize] {Chờ \texttt{NODE(n1)}} (nn1);
+    \node[below=0.95cm of $(nn1)!0.5!(nn2)$, align=center, font=\scriptsize] {Không chờ timeout $\Rightarrow$ \textbf{\textcolor{red!75!black}{Rollback ngay}}\\ \texttt{DeadlockDetected (50N05)}};
+\end{tikzpicture}%
+}
+\caption{Cơ chế phát hiện Deadlock tức thời bởi trình quản lý khóa Forseti trong Neo4j 5.26 LTS.}
+\label{fig:neo4j_deadlock}
+\end{figure}
+
+\subsubsection{Thực nghiệm đối chiếu cơ chế Kiểm soát Đồng thời}
+
+\noindent\textbf{Mục tiêu, dữ liệu và môi trường thực nghiệm.}
+Thực nghiệm nhằm kiểm chứng hai nội dung cốt lõi: (1) sự xuất hiện và cách ngăn chặn dị thường \textit{Non-repeatable Read} qua các mức cô lập của hai hệ quản trị; (2) cơ chế xử lý \textit{Deadlock} và đo định lượng độ trễ phát hiện giữa \texttt{deadlock\_timeout} của PostgreSQL với trình quản lý khóa Forseti của Neo4j. Toàn bộ kịch bản được thực thi trực tiếp trên cơ sở dữ liệu của ứng dụng \textbf{instaBK} (chi tiết lược đồ quan hệ và đồ thị được trình bày tại \hyperref[sec:thiet_ke_csdl]{Mục~\ref*{sec:thiet_ke_csdl}, Chương~3}).
+
+Hai hệ quản trị chạy trên cùng máy chủ qua Docker gồm \textbf{PostgreSQL 18.7} (\texttt{postgres:\allowbreak 18-alpine}, \texttt{deadlock\_\allowbreak timeout = 1s} mặc định) và \textbf{Neo4j 5.26.32 Community LTS} (\texttt{neo4j:\allowbreak 5.26-community}, định dạng lưu trữ \texttt{aligned}). Các kịch bản được thao tác qua giao diện quản trị (\texttt{pgAdmin 4}, \texttt{Neo4j Browser}) kết hợp công cụ dòng lệnh (\texttt{psql}, \texttt{cypher-shell}); riêng độ trễ phát hiện Deadlock được đo lặp 15 lượt qua driver chính thức (\texttt{pg} và \texttt{neo4j-driver}) để lấy số liệu thống kê ổn định.
+
+\vspace{0.2cm}
+\noindent\textbf{Kịch bản 1: Dị thường Non-repeatable Read qua các mức cô lập}
+
+\noindent\textit{Thiết lập bài toán:} Trên bản ghi và nút người dùng \texttt{User 1} (\texttt{username = 'vietduc'}), giao dịch $T_1$ đọc thuộc tính \texttt{username} hai lần liên tiếp trong cùng một phiên giao dịch. Xen giữa hai lần đọc đó, giao dịch $T_2$ cập nhật \texttt{username} sang giá trị mới và \texttt{COMMIT}.
+
+\noindent\textit{Thực thi trên PostgreSQL 18 (khảo sát 3 mức cô lập):}
+\begin{tcolorbox}[title=\textbf{PostgreSQL 18: Kịch bản Non-repeatable Read qua 3 mức cô lập}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\footnotesize, showstringspaces=false, frame=none, breaklines=true, morekeywords={BEGIN,TRANSACTION,ISOLATION,LEVEL,READ,COMMITTED,REPEATABLE,SERIALIZABLE,SELECT,FROM,WHERE,UPDATE,SET,COMMIT}]
+-- [Buoc 1 - T1] Mo giao dich (READ COMMITTED / REPEATABLE READ / SERIALIZABLE)
+BEGIN TRANSACTION ISOLATION LEVEL <LEVEL>;
+SELECT id, username FROM users WHERE id = 1;            -- Lan doc 1: 'vietduc'
+
+-- [Buoc 2 - T2] Cap nhat va COMMIT xen giua
+BEGIN;
+UPDATE users SET username = 'vietduc_new' WHERE id = 1;
+COMMIT;
+
+-- [Buoc 3 - Quan sat pg_locks (tai REPEATABLE READ va SERIALIZABLE)]
+SELECT locktype, relation::regclass AS rel, page, tuple, mode, granted
+FROM pg_locks WHERE mode = 'SIReadLock';
+
+-- [Buoc 4 - T1] Doc lai lan 2 trong cung giao dich va ket thuc
+SELECT id, username FROM users WHERE id = 1;
+COMMIT;
+\end{lstlisting}
+\end{tcolorbox}
+
+Kết quả quan sát thực tế qua \texttt{psql}/\texttt{pgAdmin 4}:
+\begin{itemize}
+    \item Ở \texttt{READ COMMITTED}: Lần đọc 1 trả về \texttt{'vietduc'}, lần đọc 2 đổi thành \texttt{'vietduc\_rc'} --- xảy ra \textit{Non-repeatable Read} do mỗi câu lệnh chụp một Snapshot mới.
+    \item Ở \texttt{REPEATABLE READ}: $T_2$ vẫn \texttt{COMMIT} ngay lập tức không bị chặn; lần đọc 2 của $T_1$ giữ nguyên \texttt{'vietduc'} nhờ Snapshot chụp đầu giao dịch; truy vấn \texttt{pg\_locks} ghi nhận \texttt{0} dòng \texttt{SIReadLock}.
+    \item Ở \texttt{SERIALIZABLE}: $T_2$ vẫn \texttt{COMMIT} không bị chặn và lần đọc 2 của $T_1$ giữ nguyên \texttt{'vietduc'}. Tuy nhiên, kiểm tra \texttt{pg\_locks} cho thấy cơ chế SSI đã gắn sẵn 2 khóa theo dõi \texttt{SIReadLock} (không gây chặn):
+\end{itemize}
+\begin{tcolorbox}[title=\textbf{Output thực tế từ \texttt{pg\_locks} ở mức \texttt{SERIALIZABLE}}, colback=gray!3, colframe=black!45]
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, showstringspaces=false, frame=none, breaklines=true]
+ locktype |    rel     | page | tuple |    mode    | granted
+----------+------------+------+-------+------------+---------
+ page     | users_pkey |    1 |       | SIReadLock | t
+ tuple    | users      |    0 |    43 | SIReadLock | t
+(2 rows)
+\end{lstlisting}
+\end{tcolorbox}
+$T_1$ vẫn \texttt{COMMIT} thành công mà không phát sinh lỗi \texttt{40001} vì kịch bản chỉ có một chiều phụ thuộc đọc--ghi ($T_1 \rightarrow T_2$), tương đương lịch tuần tự $T_1$ chạy trước $T_2$, chưa tạo thành chu trình như \textit{Write-Skew}.
+
+\noindent\textit{Thực thi trên Neo4j 5.26 LTS (khảo sát 2 chế độ cô lập):}
+\begin{tcolorbox}[title=\textbf{Neo4j 5.26 LTS: Kịch bản Non-repeatable Read (\texttt{READ COMMITTED} vs \texttt{SERIALIZABLE})}, colback=gray!5, colframe=black!60]
+\begin{lstlisting}[language=SQL, basicstyle=\ttfamily\footnotesize, showstringspaces=false, frame=none, breaklines=true, morekeywords={MATCH,RETURN,SET,REMOVE,SHOW,TRANSACTIONS,YIELD}]
+// [1A - READ COMMITTED mac dinh]
+// T1 (:begin):  MATCH (u:User {userId: 1}) RETURN u.username;          -> "vietduc"
+// T2 (Browser): MATCH (u:User {userId: 1}) SET u.username='vietduc_rc';-> commit ngay
+// T1 (lan 2):   MATCH (u:User {userId: 1}) RETURN u.username;          -> "vietduc_rc"
+
+// [1B - Dat SERIALIZABLE bang khoa ghi tuong minh (_dummy_)]
+// T1 (:begin):  MATCH (u:User {userId: 1})
+//               SET u._dummy_ = true REMOVE u._dummy_ RETURN u.username; -> "vietduc"
+// T2 (Browser): MATCH (u:User {userId: 1}) SET u.username='vietduc_ser'; -> BI CHAN
+// Quan sat:     SHOW TRANSACTIONS YIELD transactionId, status, activeLockCount;
+\end{lstlisting}
+\end{tcolorbox}
+
+Kết quả đầu ra \texttt{SHOW TRANSACTIONS} tại thời điểm $T_2$ bị chặn cho thấy rõ khác biệt của Strict 2PL:
+\begin{tcolorbox}[title=\textbf{Output thực tế từ \texttt{SHOW TRANSACTIONS} trên Neo4j}, colback=gray!3, colframe=black!45]
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, showstringspaces=false, frame=none, breaklines=true]
+transactionId,           status,                                activeLockCount
+"neo4j-transaction-308", "Blocked by: [neo4j-transaction-307]", 2
+\end{lstlisting}
+\end{tcolorbox}
+Khác với PostgreSQL (người đọc không chặn người ghi ở mọi mức cô lập), để đạt đọc lặp lại không đổi trên Neo4j, $T_1$ buộc phải giữ khóa độc quyền trên nút \texttt{User 1}, khiến $T_2$ bị chặn cho đến khi $T_1$ đọc xong lần 2 (vẫn là \texttt{"vietduc"}) và thực hiện \texttt{:commit}. Bảng~\ref{tab:cc_exp1_results} tổng hợp kết quả Kịch bản 1.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp kết quả thực nghiệm Kịch bản 1 (Non-repeatable Read) trên PostgreSQL 18 và Neo4j 5.26 LTS.}
+\label{tab:cc_exp1_results}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabularx}{\textwidth}{|p{2.0cm}|p{2.7cm}|>{\centering\arraybackslash}p{1.9cm}|>{\centering\arraybackslash}p{1.9cm}|>{\centering\arraybackslash}p{1.8cm}|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{DBMS} & \textbf{Mức / Chế độ} & \textbf{Lần đọc 1} & \textbf{Lần đọc 2} & \textbf{Chặn $T_2$?} & \textbf{Dấu vết cơ chế quan sát} \\ \hline
+\multirow{3}{*}{PostgreSQL} & \texttt{READ COMMITTED} & \texttt{vietduc} & \texttt{vietduc\_rc} & Không & Xảy ra Non-repeatable Read. \\ \cline{2-6}
+ & \texttt{REPEATABLE READ} & \texttt{vietduc} & \texttt{vietduc} & Không & Snapshot đầu giao dịch; \texttt{0} \texttt{SIReadLock}. \\ \cline{2-6}
+ & \texttt{SERIALIZABLE} & \texttt{vietduc} & \texttt{vietduc} & Không & Gắn 2 \texttt{SIReadLock} (\texttt{users\_pkey}, \texttt{users}). \\ \hline
+\multirow{2}{*}{Neo4j} & \texttt{READ COMMITTED} & \texttt{vietduc} & \texttt{vietduc\_rc} & Không & Xảy ra Non-repeatable Read. \\ \cline{2-6}
+ & \texttt{SERIALIZABLE} (\texttt{\_dummy\_}) & \texttt{vietduc} & \texttt{vietduc} & \textbf{Có (chờ)} & \texttt{Blocked by: [tx-307]}, giữ \texttt{ExclusiveLock}. \\ \hline
+\end{tabularx}
+\end{table}
+
+% Bo comment khoi figure ben duoi neu bo sung anh chup giao dien pgAdmin 4 / Neo4j Browser:
+% \begin{figure}[H]
+%     \centering
+%     \begin{minipage}{0.48\textwidth}
+%         \centering
+%         \includegraphics[width=\textwidth]{Images/ConcurrencyImages/pg_exp1.png}
+%         \caption{PostgreSQL: Quan sát \texttt{SIReadLock} trên \texttt{pgAdmin 4}.}
+%         \label{fig:cc_pg_exp1}
+%     \end{minipage}
+%     \hfill
+%     \begin{minipage}{0.48\textwidth}
+%         \centering
+%         \includegraphics[width=\textwidth]{Images/ConcurrencyImages/neo4j_exp1.png}
+%         \caption{Neo4j: Trạng thái \texttt{Blocked by} trong \texttt{SHOW TRANSACTIONS}.}
+%         \label{fig:cc_neo4j_exp1}
+%     \end{minipage}
+% \end{figure}
+
+\vspace{0.2cm}
+\noindent\textbf{Kịch bản 2: Xử lý Deadlock và Đo định lượng độ trễ phát hiện}
+
+\noindent\textit{Thiết lập bài toán:} Hai giao dịch $T_1$ và $T_2$ cập nhật khóa chéo hai bản ghi/nút \texttt{User 1} và \texttt{User 2} theo thứ tự ngược nhau: $T_1$ khóa \texttt{User 1} trước rồi xin khóa \texttt{User 2}; đồng thời $T_2$ khóa \texttt{User 2} trước rồi xin khóa \texttt{User 1}.
+
+\noindent\textit{Kết quả đầu ra thực tế khi xảy ra Deadlock:}
+\begin{itemize}
+    \item \textbf{Trên PostgreSQL 18 (\texttt{psql}/\texttt{pgAdmin 4}):} Sau khi khép kín chu trình chờ, hệ thống tạm dừng đúng khoảng \texttt{deadlock\_timeout = 1s} rồi hủy một giao dịch nạn nhân:
+\end{itemize}
+\begin{tcolorbox}[title=\textbf{Output lỗi Deadlock trên PostgreSQL 18 (\texttt{SQLSTATE 40P01})}, colback=red!3, colframe=red!55!black]
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, showstringspaces=false, frame=none, breaklines=true]
+ERROR:  40P01: deadlock detected
+DETAIL:  Process 13609 waits for ShareLock on transaction 1190;
+         blocked by process 13607.
+         Process 13607 waits for ShareLock on transaction 1189;
+         blocked by process 13609.
+CONTEXT:  while updating tuple (0,10) in relation "users"
+Time: 1000.834 ms (00:01.001)
+\end{lstlisting}
+\end{tcolorbox}
+\begin{itemize}
+    \item \textbf{Trên Neo4j 5.26 LTS (2 phiên \texttt{cypher-shell}):} Trình quản lý khóa Forseti kiểm tra đồ thị chờ ngay lập tức và hủy giao dịch nạn nhân không qua độ trễ timeout (lưu ý: giao diện web Neo4j Browser/Workspace tự động thử lại ngầm khi gặp mã \texttt{TransientError}, do đó sử dụng 2 phiên \texttt{cypher-shell} để quan sát trực tiếp thông báo lỗi gốc):
+\end{itemize}
+\begin{tcolorbox}[title=\textbf{Output lỗi Deadlock trên Neo4j 5.26 LTS (\texttt{ForsetiClient})}, colback=red!3, colframe=red!55!black]
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, showstringspaces=false, frame=none, breaklines=true]
+Error: ForsetiClient[transactionId=317, clientId=1] can't acquire
+ExclusiveLock{owner=ForsetiClient[transactionId=316, clientId=2]} on NODE(18)
+because holders of that lock are waiting for
+ForsetiClient[transactionId=317, clientId=1].
+\end{lstlisting}
+\end{tcolorbox}
+
+Bảng~\ref{tab:cc_exp2_deadlock} thống kê độ trễ phát hiện Deadlock (tính từ thời điểm gửi lệnh khép chu trình chờ đến khi nhận thông báo hủy giao dịch nạn nhân) qua \textbf{15 lượt đo lặp} trên cả hai hệ quản trị.
+
+\begin{table}[H]
+\centering
+\caption{So sánh độ trễ phát hiện Deadlock (ms) qua 15 lượt đo lặp giữa PostgreSQL 18 và Neo4j 5.26 LTS.}
+\label{tab:cc_exp2_deadlock}
+\renewcommand{\arraystretch}{1.22}
+\setlength{\tabcolsep}{4.5pt}
+\footnotesize
+\begin{tabular}{|l|c|c|c|c|c|l|}
+\hline
+\textbf{DBMS} & \textbf{Min} & \textbf{Median} & \textbf{Mean} & \textbf{p95} & \textbf{Max} & \textbf{Mã lỗi trả về} \\ \hline
+PostgreSQL 18.7 & 1001.56 & \textbf{1001.72} & 1001.84 & 1002.43 & 1002.43 & \texttt{SQLSTATE 40P01} \\ \hline
+Neo4j 5.26.32 & 13.14 & \textbf{16.98} & 16.87 & 19.56 & 19.56 & \texttt{DeadlockDetected (50N05)} \\ \hline
+\end{tabular}
+\end{table}
+
+% Bo comment khoi figure ben duoi neu bo sung anh chup giao dien Deadlock:
+% \begin{figure}[H]
+%     \centering
+%     \begin{minipage}{0.48\textwidth}
+%         \centering
+%         \includegraphics[width=\textwidth]{Images/ConcurrencyImages/pg_deadlock.png}
+%         \caption{PostgreSQL: Lỗi \texttt{deadlock detected} trên \texttt{pgAdmin 4}.}
+%         \label{fig:cc_pg_deadlock}
+%     \end{minipage}
+%     \hfill
+%     \begin{minipage}{0.48\textwidth}
+%         \centering
+%         \includegraphics[width=\textwidth]{Images/ConcurrencyImages/neo4j_deadlock.png}
+%         \caption{Neo4j: Lỗi \texttt{ForsetiClient} trên 2 phiên \texttt{cypher-shell}.}
+%         \label{fig:cc_neo4j_deadlock}
+%     \end{minipage}
+% \end{figure}
+
+\noindent\textbf{Nhận xét Kịch bản 2:} Số liệu thực nghiệm khẳng định rõ sự đánh đổi thiết kế đã trình bày ở phần lý thuyết. Neo4j phát hiện và giải phóng Deadlock nhanh hơn xấp xỉ \textbf{59 lần} so với cấu hình mặc định của PostgreSQL (\texttt{16.98\,ms} so với \texttt{1001.72\,ms}). PostgreSQL chấp nhận trì hoãn $1\text{ s}$ để tránh tiêu tốn CPU kiểm tra đồ thị chờ cho các trường hợp chờ khóa ngắn bình thường; ngược lại, Neo4j sử dụng Strict 2PL trực tiếp trên nhiều nút và cạnh liên thông nên Forseti kiểm tra tức thời để giải phóng chuỗi khóa đồ thị ngay khi xuất hiện chu trình.
+
+\subsubsection{Bảng so sánh cơ chế Kiểm soát Đồng thời}
+
+Bảng~\ref{tab:cc_comparison} đối chiếu các đặc điểm cốt lõi về cơ chế kiểm soát đồng thời giữa PostgreSQL 18 và Neo4j 5.26 LTS trên cả phương diện lý thuyết và kết quả thực nghiệm.
+
+\begin{table}[H]
+\centering
+\caption{So sánh cơ chế Kiểm soát Đồng thời giữa PostgreSQL 18 và Neo4j 5.26 LTS.}
+\label{tab:cc_comparison}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{4.5pt}
+\footnotesize
+\begin{tabularx}{\textwidth}{|>{\bfseries\raggedright\arraybackslash}p{3.1cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Tiêu chí so sánh} & \textbf{PostgreSQL 18 (RDBMS)} & \textbf{Neo4j 5.26 LTS (Graph DBMS)} \\ \hline
+Mô hình cốt lõi & \textbf{MVCC} kết hợp hệ thống khóa phân tầng và \textbf{SSI}. & \textbf{Khóa bi quan hai pha nghiêm ngặt (Strict 2PL)} khi ghi, đọc không khóa. \\ \hline
+Tương tác Đọc--Ghi & Người đọc không chặn người ghi và người ghi không chặn người đọc ở mọi mức cô lập nhờ Snapshot. & Không chặn ở mức mặc định \texttt{READ COMMITTED}; nhưng khi khóa tường minh để đạt \texttt{SERIALIZABLE} sẽ chặn thao tác ghi. \\ \hline
+Các mức cô lập hỗ trợ & 3 mức thực tế: \texttt{READ COMMITTED}, \texttt{REPEATABLE READ}, \texttt{SERIALIZABLE}. & Mặc định \texttt{READ COMMITTED}; mô phỏng \texttt{SERIALIZABLE} bằng khóa ghi tường minh trên thực thể chung. \\ \hline
+Chống dị thường cấp cao & SSI gắn khóa theo dõi \texttt{SIReadLock} (không chặn) và hủy giao dịch (\texttt{40001}) khi phát hiện chu trình \texttt{rw-conflict}. & Khóa độc quyền tường minh (như mẹo thuộc tính tạm \texttt{\_dummy\_}) ép các giao dịch chạy tuần tự. \\ \hline
+Độ mịn \& Phân cấp khóa & 8 chế độ khóa bảng, 4 chế độ khóa dòng (lưu trên tuple header), khóa trang và khóa tư vấn. & Khóa \texttt{NODE}, \texttt{RELATIONSHIP}; tối ưu khóa riêng cho \textit{Dense Nodes} ($\ge 50$ quan hệ) để giảm tranh chấp. \\ \hline
+Phát hiện Deadlock \& Độ trễ & Trì hoãn theo \texttt{deadlock\_timeout} ($1\text{ s}$ mặc định); thực nghiệm đạt trung vị \textbf{1001.72\,ms}. & Trình quản lý khóa \textbf{Forseti} phát hiện tức thời ngay khi xin khóa; thực nghiệm đạt trung vị \textbf{16.98\,ms}. \\ \hline
+\end{tabularx}
+\end{table}
 
 \subsubsection{Kết luận}
-% [Thành viên 5 biên soạn nội dung]
+
+Từ lý thuyết và thực nghiệm đối chiếu, mỗi hệ quản trị phù hợp với một đặc thù tải đồng thời khác nhau trong thực tế triển khai:
+\begin{itemize}
+    \item \textbf{Khi nên ưu tiên PostgreSQL:} Phù hợp với các hệ thống có lượng đọc--ghi đan xen lớn (web thương mại điện tử, mạng xã hội, quản lý nghiệp vụ), nơi cần dữ liệu đọc nhất quán theo Snapshot mà không làm chậm hoặc chặn các thao tác cập nhật, đồng thời cần linh hoạt lựa chọn giữa nhiều mức cô lập. Khi lập trình thực tế, cần sắp xếp thứ tự cập nhật nhiều bản ghi cố định và cài cơ chế thử lại (\textit{retry}) để tránh bị treo $1\text{ s}$ mỗi lần phát sinh Deadlock.
+    \item \textbf{Khi nên ưu tiên Neo4j:} Phù hợp với các bài toán xoay quanh mạng lưới liên kết (đồ thị xã hội, hệ thống gợi ý, phát hiện gian lận), nơi cần kiểm soát khóa trực tiếp trên nút/cạnh, tối ưu tốt tranh chấp trên các nút có nhiều liên kết (\textit{Dense Nodes}) và phát hiện bế tắc gần như tức thời. Khi triển khai thực tế, lập trình viên cần lưu ý mức mặc định chỉ là \texttt{READ COMMITTED} nên phải chủ động lấy khóa tường minh cho các đoạn đọc--ghi nhạy cảm, và tận dụng cơ chế tự động thử lại của driver cho các lỗi xung đột tạm thời.
+\end{itemize}

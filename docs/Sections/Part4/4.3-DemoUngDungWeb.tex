@@ -47,7 +47,7 @@ Trang Khám phá (Hình \ref{fig:ui-explore}) gồm hai phần. Phần trên g�
 \begin{center}
 \texttt{(u)-[:FOLLOWS]->(friend)-[:FOLLOWS]->(fof)}
 \end{center}
-Phần dưới là lưới bài viết thịnh hành (\texttt{GET /api/feed/explore}), được xếp hạng theo số lượt thích thông qua truy vấn con (subquery) trên bảng \texttt{likes}.
+Phần dưới là lưới bài viết thịnh hành (\texttt{GET /api/feed/explore}), lọc các bài viết đang hoạt động có tổng lượt tương tác (lượt thích và bình luận) đạt từ mức trung bình của toàn hệ thống trở lên thông qua truy vấn con (subquery) tính \texttt{AVG}, sau đó xếp hạng giảm dần theo tổng tương tác và thời gian đăng.
 
 \begin{figure}[H]
 \centering

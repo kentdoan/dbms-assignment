@@ -8,21 +8,54 @@
 
 \begin{table}[H]
 \centering
-\renewcommand{\arraystretch}{1.5}
-\begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}p{1cm}|>{\centering\arraybackslash}p{2.2cm}|>{\centering\arraybackslash}X|>{\centering\arraybackslash}X|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{2cm}|}
+\begingroup
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.4}
+\renewcommand{\tabularxcolumn}[1]{m{#1}}
+\newcommand{\taskitem}[1]{\par\noindent\hangindent=0.9em\hangafter=1\textbullet~#1}
+\begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}m{0.65cm}|>{\centering\arraybackslash}m{1.45cm}|>{\centering\arraybackslash}m{3.1cm}|>{\raggedright\arraybackslash}X|>{\centering\arraybackslash}m{1.5cm}|>{\centering\arraybackslash}m{1.65cm}|}
     \hline
-    \textbf{STT} & \textbf{Mã số SV} & \textbf{Họ và tên} & \textbf{Nhiệm vụ chính} & \textbf{\% Đóng góp} & \textbf{Ghi chú} \\
+    \rowcolor[gray]{0.92}
+    \textbf{STT} & \textbf{Mã số SV} & \textbf{Họ và tên} & \multicolumn{1}{c|}{\textbf{Nhiệm vụ chính}} & \textbf{\% Đóng góp} & \textbf{Ghi chú} \\
     \hline
-    1 & 2310768 & Đoàn Việt Đức         & Concurrency Control, Data Storage \& Management & 100\% & Nhóm trưởng \\
+    1 & 2310768 & Đoàn Việt Đức &
+    \vspace{2pt}
+    \taskitem{Concurrency Control}
+    \taskitem{Thiết kế ERD}
+    \taskitem{Thiết kế kiến trúc ứng dụng}
+    \taskitem{Code ứng dụng (Backend + Frontend)}
+    \taskitem{Viết code DDL cho ứng dụng (Neo4j)}
+    \vspace{2pt}
+    & 100\% & Nhóm trưởng \\
     \hline
-    2 & 2310339 & Vũ Minh Châu          & Transaction                & 100\% & \\
+    2 & 2310339 & Vũ Minh Châu &
+    \vspace{2pt}
+    \taskitem{Transaction}
+    \taskitem{Code ứng dụng (Backend + Frontend)}
+    \vspace{2pt}
+    & 100\% & \\
     \hline
-    3 & 2011710 & Nguyễn Trung Nguyên   & Query Processing           & 100\% & \\
+    3 & 2011710 & Nguyễn Trung Nguyên &
+    \vspace{2pt}
+    \taskitem{Query Processing}
+    \taskitem{Code ứng dụng (Backend + Frontend)}
+    \vspace{2pt}
+    & 100\% & \\
     \hline
-    4 & 2210112 & Nguyễn Tuấn Anh       & Data Storage \& Management & 0\% & Rút môn, không làm gì cả \\
+    4 & 2210112 & Nguyễn Tuấn Anh &
+    \vspace{2pt}
+    \vspace{2pt}
+    & 0\% & Rút môn, không làm gì cả \\
     \hline
-    5 & 2312121 & Trần Lê Minh          & Indexing, Thiết kế CSDL, Kiểm thử, Viết mục 4.3 và chương 5, 6 & 100\% & \\
+    5 & 2312121 & Trần Lê Minh &
+    \vspace{2pt}
+    \taskitem{Indexing}
+    \taskitem{Hiện thực database schema}
+    \taskitem{Viết code DDL cho ứng dụng (Postgres)}
+    \taskitem{Kiểm thử ứng dụng Web}
+    \vspace{2pt}
+    & 100\% & \\
     \hline
 \end{tabularx}
-\renewcommand{\arraystretch}{1}
+\endgroup
 \end{table}

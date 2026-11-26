@@ -1,0 +1,37 @@
+% ============================================================
+% 6.4. ĐÓNG GÓP VÀ PHẠM VI SỬ DỤNG CỦA AI TẠO SINH
+% ============================================================
+
+\subsection{Đóng góp và Phạm vi sử dụng của AI tạo sinh}
+
+Trong quá trình thực hiện đề tài \textbf{instaBK} và nghiên cứu so sánh hai hệ quản trị cơ sở dữ liệu \textbf{PostgreSQL 18} và \textbf{Neo4j 5.26 LTS}, nhóm đã sử dụng các công cụ AI tạo sinh như trợ lý hỗ trợ kỹ thuật xuyên suốt từ giai đoạn chuẩn bị thực nghiệm, hiện thực hóa truy vấn và ứng dụng web đến biên tập báo cáo LaTeX. Mọi thiết kế lược đồ, câu truy vấn và kết quả đo đạc đều do các thành viên trực tiếp định hướng, chạy kiểm chứng trên Docker và chịu trách nhiệm về tính chính xác.
+
+\subsubsection{Các công cụ đã sử dụng}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Google Antigravity \& Claude Code:} Là hai công cụ tác tử lập trình chính hỗ trợ nhóm trong giai đoạn hiện thực hóa ứng dụng web \textbf{instaBK} và xây dựng kịch bản thực nghiệm CSDL. Nhóm sử dụng các công cụ này để hỗ trợ viết mã nguồn dịch vụ Backend (NestJS, Prisma ORM, \texttt{neo4j-driver}), giao diện Frontend (React), các script sinh dữ liệu giả lập (mock data) và câu lệnh đo đạc hiệu năng trên PostgreSQL và Neo4j.
+    \item \textbf{ChatGPT / Gemini / Claude:} Hỗ trợ nhóm rà soát thuật ngữ chuyên ngành CSDL, kiểm tra tính nhất quán giữa các phần trong báo cáo LaTeX, vẽ sơ đồ minh họa bằng TikZ và gợi ý các trường hợp biên khi kiểm thử giao dịch, khóa đồng thời.
+\end{itemize}
+
+\subsubsection{Phạm vi sử dụng và Mức độ đóng góp}
+
+\subsubsubsection{Nghiên cứu lý thuyết và Thực nghiệm so sánh 2 DBMS}
+\begin{itemize}[label=\textbullet]
+    \item Nhóm tự xác định 4 chuyên đề trọng tâm (\textit{Indexing}, \textit{Query Processing}, \textit{Transaction}, \textit{Concurrency Control}), xây dựng khung nội dung thống nhất và trực tiếp chạy thực nghiệm trên môi trường Docker của \textbf{instaBK} (\texttt{postgres:18-alpine} và \texttt{neo4j:5.26-community}).
+    \item AI hỗ trợ viết script sinh dữ liệu giả lập đồng nhất (hàng chục nghìn người dùng, bài viết và hàng trăm nghìn đến hàng triệu quan hệ theo dõi/lượt thích), gợi ý các câu lệnh chẩn đoán chuyên sâu (\texttt{EXPLAIN (ANALYZE, BUFFERS)}, \texttt{PROFILE}, \texttt{pg\_locks}, \texttt{dbms.listActiveLocks}) và hỗ trợ trình bày sơ đồ kiến trúc cơ chế bằng TikZ trong LaTeX.
+    \item Các thành viên trực tiếp thực thi lại toàn bộ kịch bản trên máy cá nhân, thu thập số liệu, chụp ảnh màn hình output và tự phân tích, rút ra kết luận so sánh giữa PostgreSQL và Neo4j.
+\end{itemize}
+
+\subsubsubsection{Thiết kế Cơ sở dữ liệu và Đặc tả Hệ thống}
+\begin{itemize}[label=\textbullet]
+    \item Nhóm tự xác định miền ứng dụng mạng xã hội chia sẻ ảnh \textbf{instaBK}, danh sách 13 ca sử dụng (\texttt{UC01}--\texttt{UC13}), thiết kế mô hình thực thể kết hợp (ERD) gồm 8 bảng quan hệ (\texttt{users}, \texttt{accounts}, \texttt{posts}, \texttt{comments}, \texttt{hashtags}, \texttt{tagged\_with}, \texttt{likes}, \texttt{follows}), lược đồ đồ thị Neo4j (\texttt{:User}, \texttt{:Post}, \texttt{:Hashtag} và các cạnh \texttt{FOLLOWS}, \texttt{POSTED}, \texttt{TAGGED\_WITH}, \texttt{LIKES}) cũng như đặc tả 31 API endpoints.
+    \item AI hỗ trợ rà soát tính nhất quán giữa sơ đồ ERD, tệp DDL (\texttt{schema.sql}), script khởi tạo đồ thị (\texttt{neo4j-init.cypher}), ma trận ánh xạ 8 loại truy vấn bắt buộc (\texttt{a}--\texttt{h}) và nội dung mô tả trong báo cáo.
+\end{itemize}
+
+\subsubsubsection{Hiện thực hóa Hệ thống, Truy vấn và Kiểm thử}
+\begin{itemize}[label=\textbullet]
+    \item \textbf{Hiện thực mã nguồn và truy vấn:} Dựa trên lược đồ CSDL và đặc tả 31 API do nhóm thiết kế, \textbf{Google Antigravity} và \textbf{Claude Code} hỗ trợ sinh phần mã khung cho Backend (NestJS, Prisma ORM, \texttt{neo4j-driver}), các trang giao diện Frontend (React) và các câu truy vấn SQL thuần/Cypher phục vụ 8 loại thao tác dữ liệu bắt buộc.
+    \item \textbf{Rà soát và làm chủ hệ thống:} Các thành viên kiểm tra lại toàn bộ câu lệnh SQL và Cypher được sinh ra (như \texttt{LEFT JOIN}, \texttt{CROSS JOIN LATERAL}, truy vấn con tính \texttt{AVG}, \texttt{COUNT(*) FILTER}, duyệt đồ thị 2 bước \textit{Friend-of-Friends}), đối chiếu kết quả trả về và giải thích cơ chế thực thi (kế hoạch quét, ràng buộc \texttt{ON DELETE CASCADE}, xử lý hoàn tác khi đồng bộ hai CSDL).
+    \item \textbf{Kiểm thử thực tế:} Nhóm trực tiếp khởi chạy toàn bộ hệ thống bằng Docker Compose, kiểm thử từng luồng API thông qua Swagger UI và kiểm tra các màn hình giao diện thực tế (đăng ký/đăng nhập, bảng tin, khám phá, tìm kiếm, trang cá nhân, quản trị viên) để phát hiện và chỉ định AI sửa các lỗi sai lệch logic truy vấn hoặc hiển thị.
+\end{itemize}
+
+Nhìn chung, việc kết hợp \textbf{Google Antigravity}, \textbf{Claude Code} và các mô hình ngôn ngữ lớn đã giúp nhóm rút ngắn thời gian dựng bộ khung ứng dụng web minh họa và chuẩn hóa báo cáo LaTeX, qua đó dành nhiều thời gian hơn cho phần cốt lõi của môn học là thiết kế CSDL, chạy thực nghiệm đo đạc và phân tích so sánh giữa PostgreSQL và Neo4j.

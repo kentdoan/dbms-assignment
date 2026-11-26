@@ -1,9 +1,9 @@
 % ============================================================
-% 2.4. CHUYÊN ĐỀ 4: TRANSACTION
+% 2.3. CHUYÊN ĐỀ 3: TRANSACTION
 % Thành viên phụ trách: Vũ Minh Châu (MSSV: 2310339)
 % ============================================================
 
-\subsection{Chuyên đề 4: Quản lý Giao dịch (Transaction)}
+\subsection{Chuyên đề 3: Quản lý Giao dịch (Transaction)}
 \noindent\textbf{Thành viên phụ trách:} \textit{Vũ Minh Châu}
 
 Giao dịch (Transaction) là một đơn vị xử lý logic cốt lõi trong hệ quản trị cơ sở dữ liệu (DBMS), bao gồm tập hợp một hoặc nhiều thao tác truy cập dữ liệu (đọc -- \texttt{read\_item}, ghi/chèn/xóa -- \texttt{write\_item}). Một giao dịch bắt đầu bằng điểm khởi đầu (\texttt{begin\_transaction}) và kết thúc bằng thao tác xác nhận (\texttt{commit}) hoặc hủy bỏ (\texttt{rollback/abort}). Để đảm bảo cơ sở dữ liệu hoạt động chính xác trong môi trường đa người dùng và có khả năng phục hồi khi gặp sự cố, hệ thống quản lý giao dịch phải đáp ứng các nguyên lý lý thuyết về tính chất ACID, cơ chế ghi nhật ký phục hồi (Logging) và kỹ thuật điểm kiểm tra (Checkpointing).
@@ -232,4 +232,4 @@ Trong đề tài BTL, nhóm không cố gắng thay thế hoàn toàn hệ quả
     \item \textbf{PostgreSQL} đóng vai trò là \textit{``Source of Truth''} (nguồn chân lý gốc) đảm trách việc lưu trữ bền vững, quản lý phiên bản và bảo toàn tính toàn vẹn cấu trúc bảng của thực thể.
     \item \textbf{Neo4j} đóng vai trò là hệ thống đồ thị chuyên biệt, bảo đảm tính toàn vẹn giao dịch trên mạng lưới quan hệ xã hội phức tạp.
 \end{itemize}
-Do PostgreSQL và Neo4j là hai DBMS độc lập, các giao dịch ACID nội bộ của từng hệ thống không tự động bảo đảm tính nguyên tử toàn cục (\textit{Global Atomicity}) trên cả hai hệ quản trị. Để giải quyết bài toán đồng bộ khi người dùng đăng bài viết (lưu thực thể bảng ở PostgreSQL và mạng lưới quan hệ ở Neo4j), kiến trúc \textbf{instaBK} áp dụng mô hình nhất quán cuối cùng (\textit{Eventual Consistency}) thông qua mẫu thiết kế \textbf{Transactional Outbox} kết hợp Message Broker (như Apache Kafka hoặc RabbitMQ) hoặc mô hình \textbf{Saga}, thay vì áp dụng giao thức Two-Phase Commit (2PC) vốn gây khóa tài nguyên và suy giảm hiệu năng trong hệ thống phân tán.
+Do PostgreSQL và Neo4j là hai DBMS độc lập, các giao dịch ACID nội bộ của từng hệ thống không tự động bảo đảm tính nguyên tử toàn cục (\textit{Global Atomicity}) trên cả hai hệ quản trị. Ở quy mô hiện thực hiện tại của \textbf{instaBK}, các thao tác ghi liên quan đến cả hai CSDL (như đăng ký tài khoản, đăng bài viết, theo dõi hoặc thích bài viết) được thực thi tuần tự trên PostgreSQL trước rồi đồng bộ sang Neo4j, kèm bước hoàn tác thủ công (\textit{compensating rollback}) phía PostgreSQL nếu thao tác trên Neo4j thất bại. Về hướng phát triển khi mở rộng lên hệ thống thực tế quy mô lớn, bài toán đồng bộ nên được nâng cấp theo mô hình nhất quán cuối cùng (\textit{Eventual Consistency}) bằng mẫu thiết kế \textbf{Transactional Outbox} kết hợp Message Broker (như Apache Kafka hoặc RabbitMQ) hoặc cơ chế \textbf{Change Data Capture} (CDC), thay vì giao thức Two-Phase Commit (2PC) vốn gây khóa tài nguyên và suy giảm hiệu năng.
