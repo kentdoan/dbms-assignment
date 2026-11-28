@@ -44,6 +44,8 @@ export function AdminPage() {
   const [usersPage, setUsersPage] = useState(1);
   const [userKeywordInput, setUserKeywordInput] = useState('');
   const [userKeyword, setUserKeyword] = useState('');
+  const [userStatusFilter, setUserStatusFilter] = useState<'' | 'active' | 'banned'>('');
+  const [userRoleFilter, setUserRoleFilter] = useState<'' | 'user' | 'admin'>('');
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
 
@@ -70,13 +72,20 @@ export function AdminPage() {
   }, [showToast]);
 
   const loadUsers = useCallback(
-    async (page: number, kw: string) => {
+    async (
+      page: number,
+      kw: string,
+      status: '' | 'active' | 'banned' = '',
+      role: '' | 'user' | 'admin' = '',
+    ) => {
       setLoadingUsers(true);
       try {
         const res = await adminService.getUsers({
           pageIndex: page,
           pageSize,
           keyword: kw || undefined,
+          status: status || undefined,
+          role: role || undefined,
         });
         setUsers(res.items);
         setUsersTotal(res.total);
@@ -114,7 +123,7 @@ export function AdminPage() {
   useEffect(() => {
     if (!isAdmin) return;
     loadOverview();
-    loadUsers(1, '');
+    loadUsers(1, '', '', '');
     loadPosts(1, '');
   }, [isAdmin, loadOverview, loadUsers, loadPosts]);
 
@@ -147,6 +156,7 @@ export function AdminPage() {
           : `Đã mở khóa tài khoản ${account.user.username}`,
       );
       loadOverview();
+      loadUsers(usersPage, userKeyword, userStatusFilter, userRoleFilter);
     } catch (err) {
       showToast(extractApiError(err, 'Không thể cập nhật trạng thái tài khoản'), 'error');
     } finally {
@@ -170,7 +180,15 @@ export function AdminPage() {
   const handleSearchUsers = (e: FormEvent) => {
     e.preventDefault();
     setUserKeyword(userKeywordInput);
-    loadUsers(1, userKeywordInput);
+    loadUsers(1, userKeywordInput, userStatusFilter, userRoleFilter);
+  };
+
+  const handleResetUserFilters = () => {
+    setUserKeywordInput('');
+    setUserKeyword('');
+    setUserStatusFilter('');
+    setUserRoleFilter('');
+    loadUsers(1, '', '', '');
   };
 
   const handleSearchPosts = (e: FormEvent) => {
@@ -203,7 +221,7 @@ export function AdminPage() {
           type="button"
           onClick={() => {
             loadOverview();
-            loadUsers(usersPage, userKeyword);
+            loadUsers(usersPage, userKeyword, userStatusFilter, userRoleFilter);
             loadPosts(postsPage, postKeyword);
           }}
           className="px-3.5 py-1.5 text-xs font-semibold bg-[#EFEFEF] hover:bg-[#DBDBDB] text-[#262626] rounded-lg self-start cursor-pointer"
@@ -307,23 +325,62 @@ export function AdminPage() {
         {/* Tab 1: Users (API 28 & 29) */}
         {tab === 'users' && (
           <div className="p-4 space-y-4">
-            <form onSubmit={handleSearchUsers} className="flex gap-2 max-w-md">
-              <div className="relative flex-1">
+            <form onSubmit={handleSearchUsers} className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[220px] max-w-xs">
                 <Search className="w-4 h-4 text-[#8E8E8E] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={userKeywordInput}
                   onChange={(e) => setUserKeywordInput(e.target.value)}
-                  placeholder="Tìm email, username, họ tên, active/banned..."
+                  placeholder="Tìm email, username, họ tên..."
                   className="w-full pl-9 pr-3 py-1.5 text-sm bg-[#FAFAFA] border border-[#DBDBDB] rounded-lg focus:outline-none focus:bg-white"
                 />
               </div>
+              <select
+                aria-label="Lọc theo trạng thái"
+                value={userStatusFilter}
+                onChange={(e) => {
+                  const nextStatus = e.target.value as '' | 'active' | 'banned';
+                  setUserStatusFilter(nextStatus);
+                  setUserKeyword(userKeywordInput);
+                  loadUsers(1, userKeywordInput, nextStatus, userRoleFilter);
+                }}
+                className="px-3 py-1.5 text-xs bg-[#FAFAFA] border border-[#DBDBDB] rounded-lg text-[#262626] focus:outline-none focus:bg-white cursor-pointer"
+              >
+                <option value="">Tất cả trạng thái</option>
+                <option value="active">Đang hoạt động (active)</option>
+                <option value="banned">Đang bị khóa (banned)</option>
+              </select>
+              <select
+                aria-label="Lọc theo vai trò"
+                value={userRoleFilter}
+                onChange={(e) => {
+                  const nextRole = e.target.value as '' | 'user' | 'admin';
+                  setUserRoleFilter(nextRole);
+                  setUserKeyword(userKeywordInput);
+                  loadUsers(1, userKeywordInput, userStatusFilter, nextRole);
+                }}
+                className="px-3 py-1.5 text-xs bg-[#FAFAFA] border border-[#DBDBDB] rounded-lg text-[#262626] focus:outline-none focus:bg-white cursor-pointer"
+              >
+                <option value="">Tất cả vai trò</option>
+                <option value="user">Người dùng (user)</option>
+                <option value="admin">Quản trị viên (admin)</option>
+              </select>
               <button
                 type="submit"
                 className="px-4 py-1.5 text-xs font-semibold text-white bg-[#0095F6] hover:bg-[#1877F2] rounded-lg cursor-pointer"
               >
                 Lọc
               </button>
+              {(userKeywordInput || userKeyword || userStatusFilter || userRoleFilter) && (
+                <button
+                  type="button"
+                  onClick={handleResetUserFilters}
+                  className="px-3 py-1.5 text-xs font-semibold text-[#262626] bg-[#EFEFEF] hover:bg-[#DBDBDB] rounded-lg cursor-pointer"
+                >
+                  Đặt lại
+                </button>
+              )}
             </form>
 
             <div className="overflow-x-auto">
@@ -443,7 +500,9 @@ export function AdminPage() {
                   <button
                     type="button"
                     disabled={usersPage <= 1}
-                    onClick={() => loadUsers(usersPage - 1, userKeyword)}
+                    onClick={() =>
+                      loadUsers(usersPage - 1, userKeyword, userStatusFilter, userRoleFilter)
+                    }
                     className="px-3 py-1 rounded border border-[#DBDBDB] disabled:opacity-40 cursor-pointer"
                   >
                     Trước
@@ -451,7 +510,9 @@ export function AdminPage() {
                   <button
                     type="button"
                     disabled={usersPage >= userTotalPages}
-                    onClick={() => loadUsers(usersPage + 1, userKeyword)}
+                    onClick={() =>
+                      loadUsers(usersPage + 1, userKeyword, userStatusFilter, userRoleFilter)
+                    }
                     className="px-3 py-1 rounded border border-[#DBDBDB] disabled:opacity-40 cursor-pointer"
                   >
                     Sau

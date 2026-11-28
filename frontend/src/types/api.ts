@@ -138,3 +138,8 @@ export interface PaginationParams {
   pageSize?: number;
   keyword?: string;
 }
+
+export interface AdminUsersQueryParams extends PaginationParams {
+  status?: 'active' | 'banned';
+  role?: 'user' | 'admin';
+}

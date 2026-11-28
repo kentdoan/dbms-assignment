@@ -2,6 +2,7 @@ import { apiClient } from '../lib/api';
 import type {
   AdminAccountItem,
   AdminPostItem,
+  AdminUsersQueryParams,
   AnalyticsOverview,
   ApiEnvelope,
   AuthMeResponse,
@@ -274,9 +275,13 @@ export const feedService = {
 // ==========================================
 export const adminService = {
   // API 28: GET /api/admin/users
-  async getUsers(params?: PaginationParams): Promise<PaginatedResult<AdminAccountItem>> {
+  async getUsers(params?: AdminUsersQueryParams): Promise<PaginatedResult<AdminAccountItem>> {
+    const query: Record<string, string | number> = buildPaginationQuery(params);
+    if (params?.status) query.status = params.status;
+    if (params?.role) query.role = params.role;
+
     const res = await apiClient.get<ApiEnvelope<PaginatedResult<AdminAccountItem>>>('/admin/users', {
-      params: buildPaginationQuery(params),
+      params: query,
     });
     return res.data.content;
   },

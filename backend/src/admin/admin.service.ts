@@ -38,8 +38,8 @@ export class AdminService {
   async getUsers(query: PaginationDto) {
     const { pageIndex, pageSize, skip } = this.getPagination(query);
     const keyword = query.keyword?.trim();
+    const andConditions: any[] = [];
 
-    const where: any = {};
     if (keyword) {
       const normalized = keyword.toLowerCase();
       const orConditions: any[] = [
@@ -48,15 +48,25 @@ export class AdminService {
         { user: { full_name: { contains: keyword, mode: 'insensitive' } } },
       ];
 
-      if (normalized === 'active' || normalized === 'banned') {
+      if (!query.status && (normalized === 'active' || normalized === 'banned')) {
         orConditions.push({ status: normalized });
       }
-      if (normalized === 'user' || normalized === 'admin') {
+      if (!query.role && (normalized === 'user' || normalized === 'admin')) {
         orConditions.push({ role: normalized });
       }
 
-      where.OR = orConditions;
+      andConditions.push({ OR: orConditions });
     }
+
+    if (query.status) {
+      andConditions.push({ status: query.status });
+    }
+
+    if (query.role) {
+      andConditions.push({ role: query.role });
+    }
+
+    const where: any = andConditions.length > 0 ? { AND: andConditions } : {};
 
     const [total, items] = await Promise.all([
       this.prisma.accounts.count({ where }),
