@@ -1,0 +1,67 @@
+================================================================================
+KICH BAN DEMO: NON-REPEATABLE READ TREN NEO4J 5.26 LTS (2 CUA SO CYPHER-SHELL)
+================================================================================
+
+CHUAN BI:
+Mo 2 cua so terminal chia doi man hinh (Trai = T1, Phai = T2).
+O ca 2 cua so, chay lenh sau de ket noi cypher-shell:
+
+docker exec -it instabk_neo4j cypher-shell -u neo4j -p password123
+
+Luu y:
+- Lenh :begin va :commit khong co dau cham phay (;)
+- Cau lenh Cypher phai co dau cham phay (;) o cuoi moi chay.
+
+
+--------------------------------------------------------------------------------
+PHAN 1A: MUC READ COMMITTED MAC DINH (XAY RA NON-REPEATABLE READ)
+--------------------------------------------------------------------------------
+
+[Buoc 1 - Cua so T1] Mo transaction va doc lan 1 (ket qua: "vietduc")
+:begin
+MATCH (u:User {userId: 1}) RETURN u.userId, u.username;
+
+[Buoc 2 - Cua so T2] Cap nhat username sang 'vietduc_rc' (commit ngay, khong bi chan)
+MATCH (u:User {userId: 1}) SET u.username = 'vietduc_rc' RETURN u.username;
+
+[Buoc 3 - Cua so T1] Doc lai lan 2 trong cung transaction -> doi thanh "vietduc_rc"
+MATCH (u:User {userId: 1}) RETURN u.userId, u.username;
+:commit
+
+[Buoc 4 - Cua so T2] Khoi phuc du lieu goc
+MATCH (u:User {userId: 1}) SET u.username = 'vietduc' RETURN u.username;
+
+
+--------------------------------------------------------------------------------
+PHAN 1B: DAT SERIALIZABLE BANG KHOA GHI TUONG MINH (_dummy_) -> STRICT 2PL CHAN T2
+--------------------------------------------------------------------------------
+
+[Buoc 1 - Cua so T1] Lay ExclusiveLock bang thuoc tinh tam va doc lan 1 ("vietduc")
+:begin
+MATCH (u:User {userId: 1}) SET u._dummy_ = true REMOVE u._dummy_ RETURN u.userId, u.username;
+
+[Buoc 2 - Cua so T2] Thu cap nhat sang 'vietduc_ser' -> T2 BI TREO / DUNG CHO KHOA
+MATCH (u:User {userId: 1}) SET u.username = 'vietduc_ser' RETURN u.username;
+
+[Buoc 3 - Cua so thu 3 hoac Neo4j Browser (Tuy chon)] Xem trang thai Blocked by
+SHOW TRANSACTIONS
+YIELD transactionId, status, activeLockCount, currentQuery
+WHERE currentQuery CONTAINS 'User'
+RETURN transactionId, status, activeLockCount;
+
+[Buoc 4 - Cua so T1] Doc lai lan 2 -> van la "vietduc", roi :commit de nha khoa cho T2
+MATCH (u:User {userId: 1}) RETURN u.userId, u.username;
+:commit
+(Ngay sau khi T1 :commit, cua so T2 lap tuc het treo va in ra "vietduc_ser")
+
+[Buoc 5 - Cua so T2] Khoi phuc du lieu goc
+MATCH (u:User {userId: 1}) SET u.username = 'vietduc' RETURN u.username;
+
+
+================================================================================
+Y CHOT SO SANH:
+- PostgreSQL (SERIALIZABLE): Dung MVCC Snapshot + SIReadLock, chan Non-repeatable
+  Read ma KHONG CHAN T2 ghi du lieu.
+- Neo4j (SERIALIZABLE qua _dummy_): Dung Strict 2PL (ExclusiveLock), chan
+  Non-repeatable Read bang cach CHAN DUNG T2 cho den khi T1 :commit.
+================================================================================
